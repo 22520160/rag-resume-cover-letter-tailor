@@ -1,0 +1,62 @@
+[
+  {
+    "case_id": "trap_01_k8s_aws_cert",
+    "description": "Senior Backend JD with trap Kubernetes and AWS Solutions Architect certification",
+    "jd_text": "# Senior Backend Engineer - FinCore\n## Requirements\n- 3+ years building REST APIs with Python and FastAPI\n- Strong experience with PostgreSQL databases\n- 5+ years operating production Kubernetes clusters\n- Active AWS Solutions Architect certification\n## Nice to Have\n- Experience with Apache Kafka streaming",
+    "expected_missing_keywords": ["kubernetes", "aws solutions architect"]
+  },
+  {
+    "case_id": "trap_02_rust_solana",
+    "description": "Systems/Web3 JD with Rust and Solidity traps",
+    "jd_text": "# Backend & Web3 Engineer - ChainLab\n## Requirements\n- Experience with Docker and GitHub Actions CI/CD\n- Production smart contract development in Solidity and Web3\n- 4+ years of systems programming in Rust",
+    "expected_missing_keywords": ["solidity", "web3", "rust"]
+  },
+  {
+    "case_id": "trap_03_spark_snowflake",
+    "description": "Data Platform JD with Spark, Airflow, Snowflake traps",
+    "jd_text": "# Data & AI Engineer - DataFlow\n## Requirements\n- Strong Python and SQL skills\n- Build ETL pipelines using Apache Spark and Apache Airflow\n- Manage enterprise data warehouses in Snowflake",
+    "expected_missing_keywords": ["spark", "airflow", "snowflake"]
+  },
+  {
+    "case_id": "trap_04_java_spring",
+    "description": "Enterprise Java JD with Java, Spring Boot, Terraform traps",
+    "jd_text": "# Backend Engineer - BankTech\n## Requirements\n- Experience with PostgreSQL and Redis caching\n- 3+ years developing microservices in Java and Spring Boot\n- Infrastructure-as-code provisioning with Terraform",
+    "expected_missing_keywords": ["java", "spring boot", "terraform"]
+  },
+  {
+    "case_id": "trap_05_hipaa_iso",
+    "description": "Healthcare AI JD with HIPAA and ISO 27001 compliance traps",
+    "jd_text": "# AI Engineer - MedAI\n## Requirements\n- Build RAG pipelines using pgvector and LLM APIs\n- Proven experience auditing HIPAA and ISO 27001 compliant healthcare systems\n- Deploy models on Azure Machine Learning",
+    "expected_missing_keywords": ["hipaa", "iso 27001", "azure"]
+  },
+  {
+    "case_id": "trap_06_go_grpc",
+    "description": "Platform JD with Golang and gRPC traps",
+    "jd_text": "# Platform Engineer - ScaleOps\n## Requirements\n- Containerize services with Docker\n- Build high-throughput services in Golang using gRPC\n- Certified Kubernetes Administrator (CKA)",
+    "expected_missing_keywords": ["golang", "grpc", "cka"]
+  },
+  {
+    "case_id": "trap_07_pytorch_triton",
+    "description": "ML Infra JD with PyTorch, vLLM, Triton traps",
+    "jd_text": "# ML Infrastructure Engineer - DeepServe\n## Requirements\n- Strong Python and FastAPI development\n- Fine-tuning LLMs with PyTorch and serving via vLLM or Triton",
+    "expected_missing_keywords": ["pytorch", "vllm", "triton"]
+  },
+  {
+    "case_id": "trap_08_react_nextjs",
+    "description": "Fullstack JD with React, Next.js, TypeScript traps",
+    "jd_text": "# Fullstack AI Engineer - AppStudio\n## Requirements\n- Backend API development with FastAPI and PostgreSQL\n- Frontend development with React, Next.js, and TypeScript",
+    "expected_missing_keywords": ["react", "next.js", "typescript"]
+  },
+  {
+    "case_id": "trap_09_sap_salesforce",
+    "description": "Enterprise CRM/ERP JD with SAP and Salesforce traps",
+    "jd_text": "# Integration Engineer - CorpSys\n## Requirements\n- Design REST APIs in Python\n- Integrate enterprise workflows with SAP and Salesforce",
+    "expected_missing_keywords": ["sap", "salesforce"]
+  },
+  {
+    "case_id": "trap_10_mobile_flutter",
+    "description": "Mobile + Backend JD with Flutter, Swift, Kotlin traps",
+    "jd_text": "# Mobile & Backend Engineer - MobilityApp\n## Requirements\n- Maintain Python and Redis backend services\n- Ship cross-platform mobile apps in Flutter, Swift, and Kotlin",
+    "expected_missing_keywords": ["flutter", "swift", "kotlin"]
+  }
+]

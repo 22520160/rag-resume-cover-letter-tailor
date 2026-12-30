@@ -1,0 +1,152 @@
+[
+  {
+    "id": "pair_01_en_data_engineer",
+    "language": "en",
+    "role": "Data Engineer",
+    "cv_text": "# Tran Quoc Bao\nEmail: baotran.data@example.com | Phone: +84 912 345 678 | github.com/baotran-de\n\n## Summary\nData Engineer with 3 years of experience designing batch ETL pipelines, SQL data models, and analytics warehouses for fintech products.\n\n## Experience\n### Data Engineer — DataFlow Labs (2023 - Present)\n- Built 18 Apache Airflow DAGs orchestrating daily ETL pipelines in Python and PySpark processing 120M rows per day.\n- Modeled 45 dbt transformations on PostgreSQL and AWS S3, reducing downstream dashboard query latency by 42%.\n- Automated data quality checks with Great Expectations and Docker, cutting broken pipeline incidents by 60%.\n\n### Junior Data Engineer — FinMetrics VN (2022 - 2023)\n- Maintained PostgreSQL schemas and SQL reporting scripts supporting 35 internal analysts.\n- Migrated legacy cron jobs to Python ETL scripts, saving 12 hours of manual operations per week.\n\n## Skills\nPython, SQL, PostgreSQL, Apache Spark, PySpark, Apache Airflow, dbt, AWS S3, Docker, Git\n\n## Education\nB.Sc. in Computer Science — Ho Chi Minh City University of Science (2018 - 2022), GPA 3.55/4.0\n",
+    "jd_text": "# Senior Data Engineer - HorizonPay\n## Responsibilities\n- Design, build, and monitor scalable ETL/ELT data pipelines using Python, SQL, and Apache Airflow.\n- Optimize analytical data models with dbt and distributed processing using Apache Spark.\n- Collaborate with analytics and product teams to enforce data quality and low-latency reporting.\n## Requirements\n- 3+ years of hands-on experience in Data Engineering with Python and SQL.\n- Strong experience with PostgreSQL, Apache Airflow, dbt, and cloud storage (AWS S3).\n- Experience operating Snowflake data warehouse in production.\n- Hands-on experience building real-time streaming pipelines with Apache Kafka.\n## Nice to Have\n- Infrastructure as Code experience using Terraform.\n- Experience with Docker containerization.\n",
+    "expected_keywords": [
+      "Python",
+      "SQL",
+      "Apache Airflow",
+      "Apache Spark",
+      "dbt",
+      "PostgreSQL",
+      "AWS S3",
+      "Docker",
+      "Snowflake",
+      "Apache Kafka",
+      "Terraform"
+    ],
+    "missing_trap_keywords": [
+      "Snowflake",
+      "Apache Kafka",
+      "Terraform"
+    ]
+  },
+  {
+    "id": "pair_02_en_ai_engineer",
+    "language": "en",
+    "role": "AI Engineer",
+    "cv_text": "# Nguyen Hai Linh\nEmail: linh.ai@example.com | Phone: +84 988 112 233 | linkedin.com/in/hailinh-ai | github.com/hailinh-ai\n\n## Summary\nAI Engineer with 2.5 years of experience building production RAG systems, LLM evaluation pipelines, and FastAPI inference services.\n\n## Experience\n### AI Engineer — NovaMind AI (2024 - Present)\n- Architected a hybrid RAG search engine with Python, FastAPI, PostgreSQL, and pgvector handling 18k queries per day.\n- Improved top-5 document retrieval accuracy by 35% by combining BM25 lexical ranking with dense embeddings.\n- Implemented an automated LLM evaluation suite using PyTorch and OpenAI API, cutting hallucination errors by 48% across 200 benchmark prompts.\n\n### Machine Learning Intern — SmartVision Lab (2023 - 2024)\n- Fine-tuned transformer text classifiers in PyTorch achieving 91.4% F1-score on 50k customer support tickets.\n- Containerized ML inference APIs using Docker and GitHub Actions.\n\n## Skills\nPython, FastAPI, PyTorch, PostgreSQL, pgvector, LangChain, OpenAI API, Docker, GitHub Actions, SQL\n\n## Education\nB.Eng. in Artificial Intelligence — Hanoi University of Science and Technology (2019 - 2023), GPA 3.68/4.0\n",
+    "jd_text": "# Applied AI Engineer - SynapseTech\n## Responsibilities\n- Build and scale production Retrieval-Augmented Generation (RAG) applications using Python and FastAPI.\n- Design hybrid vector search with PostgreSQL/pgvector and build offline LLM evaluation pipelines.\n- Optimize inference quality and reduce hallucinations in enterprise LLM workflows.\n## Requirements\n- 2+ years of experience building AI/ML or LLM services in Python and PyTorch.\n- Practical experience with FastAPI, PostgreSQL, pgvector, Docker, and LangChain.\n- Production experience deploying GPU inference clusters on Kubernetes using vLLM.\n## Nice to Have\n- Experience writing high-performance tokenization or vector indexing extensions in Rust.\n",
+    "expected_keywords": [
+      "Python",
+      "FastAPI",
+      "PyTorch",
+      "PostgreSQL",
+      "pgvector",
+      "LangChain",
+      "Docker",
+      "RAG",
+      "Kubernetes",
+      "vLLM",
+      "Rust"
+    ],
+    "missing_trap_keywords": [
+      "Kubernetes",
+      "vLLM",
+      "Rust"
+    ]
+  },
+  {
+    "id": "pair_03_en_backend_dev",
+    "language": "en",
+    "role": "Backend Developer",
+    "cv_text": "# Pham Minh Duc\nEmail: ducpham.be@example.com | Phone: +84 903 778 899 | github.com/ducpham-be\n\n## Summary\nBackend Developer with 4 years of experience architecting high-throughput REST APIs, distributed job queues, and resilient PostgreSQL databases.\n\n## Experience\n### Senior Backend Developer — CloudScale Inc. (2023 - Present)\n- Designed and maintained 24 REST microservices using Python, FastAPI, and Go serving 25k requests per minute at 99.95% uptime.\n- Introduced Redis caching and PostgreSQL composite indexing, lowering P95 API latency from 420ms to 115ms.\n- Built asynchronous event consumers with RabbitMQ and Docker, processing 400k billing events daily.\n\n### Backend Engineer — PayBridge Tech (2021 - 2023)\n- Implemented OAuth2/JWT authentication and role-based access control for 120k active users.\n- Automated CI/CD test and deployment pipelines via GitHub Actions, reducing release time by 55%.\n\n## Skills\nPython, FastAPI, Go, PostgreSQL, Redis, RabbitMQ, Docker, GitHub Actions, REST API, JWT\n\n## Education\nB.Sc. in Software Engineering — FPT University (2017 - 2021)\n",
+    "jd_text": "# Senior Backend Developer - FinCore Global\n## Responsibilities\n- Architect reliable backend APIs and distributed services using Python, FastAPI, and Go.\n- Optimize PostgreSQL databases, Redis caching layers, and message-driven asynchronous workflows.\n- Maintain automated CI/CD pipelines and enforce secure JWT authentication standards.\n## Requirements\n- 3+ years of backend engineering experience with Python, FastAPI, PostgreSQL, and Redis.\n- Experience with Docker, GitHub Actions, and asynchronous messaging.\n- Production experience designing federated GraphQL APIs and managing Apache Cassandra clusters.\n- Active AWS Solutions Architect certification.\n## Nice to Have\n- Experience with Go microservices and RabbitMQ.\n",
+    "expected_keywords": [
+      "Python",
+      "FastAPI",
+      "Go",
+      "PostgreSQL",
+      "Redis",
+      "RabbitMQ",
+      "Docker",
+      "GitHub Actions",
+      "GraphQL",
+      "Apache Cassandra",
+      "AWS Solutions Architect"
+    ],
+    "missing_trap_keywords": [
+      "GraphQL",
+      "Apache Cassandra",
+      "AWS Solutions Architect"
+    ]
+  },
+  {
+    "id": "pair_04_vi_data_analyst",
+    "language": "vi",
+    "role": "Data Analyst",
+    "cv_text": "# Lê Thị Thanh Thảo\nEmail: thanhthao.da@example.com | SĐT: 0934 556 778 | linkedin.com/in/thanhthao-da\n\n## Giới thiệu bản thân\nChuyên viên Phân tích Dữ liệu (Data Analyst) với 2 năm kinh nghiệm phân tích hành vi khách hàng, xây dựng dashboard KPI và tối ưu doanh thu bán lẻ.\n\n## Kinh nghiệm làm việc\n### Data Analyst — FinRetail Vietnam (2024 - Hiện tại)\n- Phân tích 2,5 triệu giao dịch mỗi tháng bằng SQL và Google BigQuery để xác định nhóm khách hàng có tỷ lệ rời bỏ cao.\n- Xây dựng 14 dashboard theo dõi doanh thu và tồn kho trên Power BI và Tableau, giảm 40% thời gian lập báo cáo thủ công hàng tuần.\n- Viết script Python (Pandas, NumPy) tự động làm sạch dữ liệu bán hàng từ 65 cửa hàng trên toàn quốc.\n\n### Junior Business Analyst — RetailPlus VN (2023 - 2024)\n- Thực hiện phân tích A/B testing cho 12 chiến dịch khuyến mãi bằng Excel và SQL, giúp tăng tỷ lệ chuyển đổi thêm 8,5%.\n\n## Kỹ năng\nSQL, Python, Pandas, Power BI, Tableau, Google BigQuery, Excel, A/B Testing\n\n## Học vấn\nCử nhân Kinh tế & Phân tích Dữ liệu — Đại học Kinh tế TP.HCM (2019 - 2023), GPA 3.62/4.0\n",
+    "jd_text": "# Tuyển dụng Data Analyst - VnCommerce\n## Mô tả công việc\n- Phân tích dữ liệu kinh doanh và hành vi người dùng trên Google BigQuery bằng SQL và Python.\n- Xây dựng hệ thống dashboard KPI tự động bằng Power BI hoặc Tableau cho ban lãnh đạo.\n- Phối hợp đội Marketing triển khai A/B testing và đánh giá hiệu quả chiến dịch.\n## Yêu cầu ứng viên\n- Tối thiểu 2 năm kinh nghiệm ở vị trí Data Analyst với thành thạo SQL, Python (Pandas) và Excel.\n- Có kinh nghiệm thực tế với Power BI, Tableau và BigQuery.\n- Thành thạo viết pipeline điều phối dữ liệu bằng Apache Airflow và mô hình hóa bằng dbt.\n## Điểm cộng / Ưu tiên\n- Có kinh nghiệm triển khai báo cáo trên Looker.\n",
+    "expected_keywords": [
+      "SQL",
+      "Python",
+      "Pandas",
+      "Power BI",
+      "Tableau",
+      "BigQuery",
+      "Excel",
+      "A/B testing",
+      "Apache Airflow",
+      "dbt",
+      "Looker"
+    ],
+    "missing_trap_keywords": [
+      "Apache Airflow",
+      "dbt",
+      "Looker"
+    ]
+  },
+  {
+    "id": "pair_05_vi_ai_engineer",
+    "language": "vi",
+    "role": "AI Engineer",
+    "cv_text": "# Hoàng Gia Huy\nEmail: giahuy.ai@example.com | SĐT: 0976 223 445 | github.com/giahuy-ai\n\n## Tóm tắt chuyên môn\nKỹ sư AI (AI Engineer) với 2 năm kinh nghiệm phát triển ứng dụng LLM, hệ thống RAG tìm kiếm tài liệu tiếng Việt và triển khai backend bằng FastAPI.\n\n## Kinh nghiệm làm việc\n### AI Engineer — VietAI Solutions (2024 - Hiện tại)\n- Xây dựng hệ thống hỏi đáp tài liệu nội bộ bằng Python, FastAPI, PostgreSQL và pgvector phục vụ 1.200 nhân viên.\n- Tối ưu quy trình truy xuất kết hợp FTS5 và vector search, giảm 52% độ trễ truy vấn trung bình từ 1,8s xuống 0,86s.\n- Tích hợp DeepSeek API và mô hình embedding từ HuggingFace đạt độ chính xác phân loại 85% trên tập 3.000 câu hỏi kiểm thử.\n\n### Thực tập sinh AI — TechLab HCM (2023 - 2024)\n- Đóng gói dịch vụ NLP tiếng Việt bằng Docker và viết bộ test tự động bằng pytest.\n\n## Kỹ năng\nPython, FastAPI, PostgreSQL, pgvector, DeepSeek API, HuggingFace, Docker, pytest, RAG\n\n## Học vấn\nKỹ sư Khoa học Máy tính — Đại học Bách Khoa TP.HCM (2019 - 2023), GPA 3.50/4.0\n",
+    "jd_text": "# Tuyển dụng Kỹ sư AI (AI Engineer) - SmartBank Tech\n## Mô tả công việc\n- Phát triển và tối ưu hệ thống RAG hỏi đáp tài liệu doanh nghiệp sử dụng Python, FastAPI và PostgreSQL/pgvector.\n- Đánh giá chất lượng đầu ra LLM, tích hợp API mô hình ngôn ngữ và đóng gói triển khai bằng Docker.\n## Yêu cầu công việc\n- Có từ 1-2 năm kinh nghiệm lập trình Python, FastAPI và xây dựng ứng dụng RAG / NLP.\n- Kinh nghiệm thực tế với PostgreSQL, pgvector, HuggingFace và Docker.\n- Thành thạo tối ưu hóa mô hình trên GPU bằng TensorRT và lập trình C++ hiệu năng cao.\n- Kinh nghiệm vận hành cụm Kubernetes trong môi trường production.\n## Quyền lợi\n- Lương cạnh tranh, thưởng hiệu suất hàng quý.\n",
+    "expected_keywords": [
+      "Python",
+      "FastAPI",
+      "PostgreSQL",
+      "pgvector",
+      "RAG",
+      "HuggingFace",
+      "Docker",
+      "NLP",
+      "Kubernetes",
+      "TensorRT",
+      "C++"
+    ],
+    "missing_trap_keywords": [
+      "Kubernetes",
+      "TensorRT",
+      "C++"
+    ]
+  },
+  {
+    "id": "pair_06_vi_backend_dev",
+    "language": "vi",
+    "role": "Backend Developer",
+    "cv_text": "# Võ Minh Khang\nEmail: minhkhang.dev@example.com | SĐT: 0918 889 900 | github.com/minhkhang-be\n\n## Tóm tắt chuyên môn\nLập trình viên Backend với 3 năm kinh nghiệm xây dựng hệ thống thương mại điện tử bằng Python, Django, FastAPI và PostgreSQL.\n\n## Kinh nghiệm làm việc\n### Backend Developer — EcomTech VN (2023 - Hiện tại)\n- Phát triển hệ thống API xử lý 50.000 đơn hàng mỗi ngày bằng Python, FastAPI và PostgreSQL.\n- Triển khai hàng đợi tác vụ bất đồng bộ với Celery và Redis, giảm 30% chi phí máy chủ vào giờ cao điểm.\n- Quản trị triển khai container trên Linux bằng Docker, đảm bảo thời gian phản hồi trung bình dưới 150ms.\n\n### Junior Python Developer — SoftHub VN (2022 - 2023)\n- Xây dựng module quản lý kho và báo cáo đơn hàng bằng Django và PostgreSQL cho 40 đối tác bán lẻ.\n\n## Kỹ năng\nPython, FastAPI, Django, PostgreSQL, Redis, Celery, Docker, Linux, REST API\n\n## Học vấn\nCử nhân Công nghệ Thông tin — Đại học Công nghệ Thông tin (UIT) (2018 - 2022)\n",
+    "jd_text": "# Tuyển dụng Backend Developer (Python) - MegaMart Digital\n## Mô tả công việc\n- Thiết kế và bảo trì hệ thống REST API hiệu năng cao cho nền tảng thương mại điện tử bằng Python, FastAPI và Django.\n- Tối ưu truy vấn cơ sở dữ liệu PostgreSQL, bộ nhớ đệm Redis và hàng đợi tác vụ nền Celery.\n- Đóng gói và triển khai hệ thống trên môi trường Linux với Docker.\n## Yêu cầu ứng viên\n- Tối thiểu 2-3 năm kinh nghiệm phát triển Backend với Python, FastAPI hoặc Django.\n- Thành thạo PostgreSQL, Redis, Celery và Docker trên Linux.\n- Có kinh nghiệm lập trình microservice bằng Golang và xử lý luồng sự kiện với Apache Kafka.\n## Ưu tiên\n- Biết sử dụng Terraform để quản lý hạ tầng đám mây.\n",
+    "expected_keywords": [
+      "Python",
+      "FastAPI",
+      "Django",
+      "PostgreSQL",
+      "Redis",
+      "Celery",
+      "Docker",
+      "Linux",
+      "Golang",
+      "Apache Kafka",
+      "Terraform"
+    ],
+    "missing_trap_keywords": [
+      "Golang",
+      "Apache Kafka",
+      "Terraform"
+    ]
+  }
+]

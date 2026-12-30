@@ -1,0 +1,47 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --surface-canvas: 248 250 252;
+    --surface-panel: 255 255 255;
+    --border-hairline: 228 228 231;
+    --accent-primary: 79 70 229;
+  }
+
+  .dark {
+    --surface-canvas: 9 9 11;
+    --surface-panel: 17 17 19;
+    --border-hairline: 39 39 42;
+    --accent-primary: 99 102 241;
+  }
+
+  * {
+    @apply border-zinc-200 dark:border-zinc-800;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+}
+
+/* Precision thin scrollbars for 3-column independent scrolling */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  @apply rounded-full bg-zinc-300/80 dark:bg-zinc-700/80;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  @apply bg-zinc-400 dark:bg-zinc-600;
+}
