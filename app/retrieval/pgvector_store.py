@@ -17,21 +17,41 @@ class PgVectorDualIndexStore(DualIndexStore):
     """PostgreSQL + pgvector + native tsvector FTS + Users + Usage Logs store."""
 
     def __init__(self, database_url: str, embedding_dim: int = 768):
-        self._database_url = database_url
+        self._database_url = self._normalize_database_url(database_url)
         self._dim = embedding_dim
 
-    def _connect(self):
+    @staticmethod
+    def _normalize_database_url(url: str) -> str:
+        """Ensure Supabase / cloud Postgres URLs enforce SSL automatically."""
+        cleaned = (url or "").strip()
+        if "supabase" in cleaned.lower() and "sslmode=" not in cleaned.lower():
+            sep = "&" if "?" in cleaned else "?"
+            cleaned = f"{cleaned}{sep}sslmode=require"
+        return cleaned
+
+    def _connect(self, *, ensure_extension: bool = False):
         import psycopg
         from pgvector.psycopg import register_vector
 
-        conn = psycopg.connect(self._database_url, autocommit=True)
+        # prepare_threshold=None ensures compatibility with Supabase Transaction Pooler (port 6543)
+        conn = psycopg.connect(
+            self._database_url,
+            autocommit=True,
+            prepare_threshold=None,
+        )
         with conn.cursor() as cur:
-            cur.execute("CREATE EXTENSION IF NOT EXISTS vector;")
+            # Supabase installs pgvector under `extensions` schema by default
+            cur.execute("SET search_path TO public, extensions;")
+            if ensure_extension:
+                try:
+                    cur.execute("CREATE EXTENSION IF NOT EXISTS vector;")
+                except Exception:  # noqa: BLE001
+                    pass
         register_vector(conn)
         return conn
 
     def init_schema(self) -> None:
-        with self._connect() as conn, conn.cursor() as cur:
+        with self._connect(ensure_extension=True) as conn, conn.cursor() as cur:
             cur.execute(
                 """
                 CREATE TABLE IF NOT EXISTS users (

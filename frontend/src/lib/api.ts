@@ -21,11 +21,55 @@ import type {
   UserPublic,
 } from "@/types/api";
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || "/api";
+const API_BASE = (import.meta.env.VITE_API_BASE_URL || "/api").replace(/\/+$/, "");
+const AUTH_TOKEN_KEY = "cv_tailor_access_token";
+
+export function getStoredAuthToken(): string | null {
+  try {
+    return localStorage.getItem(AUTH_TOKEN_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function setStoredAuthToken(token: string | null): void {
+  try {
+    if (token) localStorage.setItem(AUTH_TOKEN_KEY, token);
+    else localStorage.removeItem(AUTH_TOKEN_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+/** Capture `#token=<jwt>` fragment returned after cross-site Google OAuth callback
+ *  and immediately strip it from the URL bar so it never stays in browser history. */
+export function captureAuthTokenFromUrlHash(): void {
+  if (typeof window === "undefined") return;
+  const hash = window.location.hash;
+  if (!hash || !hash.includes("token=")) return;
+  const params = new URLSearchParams(hash.replace(/^#/, ""));
+  const tok = params.get("token");
+  if (tok) {
+    setStoredAuthToken(tok);
+    params.delete("token");
+    const nextHash = params.toString();
+    const cleanUrl =
+      window.location.pathname +
+      window.location.search +
+      (nextHash ? `#${nextHash}` : "");
+    window.history.replaceState({}, "", cleanUrl);
+  }
+}
 
 async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
+  const headers = new Headers(init.headers);
+  const token = getStoredAuthToken();
+  if (token && !headers.has("Authorization")) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
   return fetch(`${API_BASE}${path}`, {
     ...init,
+    headers,
     credentials: "include",
   });
 }
@@ -128,7 +172,9 @@ export async function loginWithEmail(
     body: JSON.stringify({ email, password }),
   });
   if (!resp.ok) throw new Error(await parseError(resp));
-  return resp.json();
+  const data: AuthResponse = await resp.json();
+  if (data.access_token) setStoredAuthToken(data.access_token);
+  return data;
 }
 
 export async function registerWithEmail(
@@ -142,10 +188,13 @@ export async function registerWithEmail(
     body: JSON.stringify({ name, email, password }),
   });
   if (!resp.ok) throw new Error(await parseError(resp));
-  return resp.json();
+  const data: AuthResponse = await resp.json();
+  if (data.access_token) setStoredAuthToken(data.access_token);
+  return data;
 }
 
 export async function logoutUser(): Promise<void> {
+  setStoredAuthToken(null);
   await apiFetch("/auth/logout", { method: "POST" });
 }
 

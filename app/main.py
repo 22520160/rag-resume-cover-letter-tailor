@@ -12,6 +12,7 @@ from app.api.routes_export import router as export_router
 from app.api.routes_ingest import router as ingest_router
 from app.api.routes_judge import router as judge_router
 from app.api.routes_tailor import router as tailor_router
+from app.config import get_settings
 
 logger = logging.getLogger(__name__)
 
@@ -29,12 +30,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
-ALLOWED_ORIGINS = [
-    "http://localhost:5173",
-    "http://127.0.0.1:5173",
-    "http://localhost:3000",
-    "http://127.0.0.1:3000",
-]
+ALLOWED_ORIGINS = get_settings().allowed_origins_list
 
 app.add_middleware(
     CORSMiddleware,
@@ -67,6 +63,11 @@ app.include_router(ingest_router)
 app.include_router(tailor_router)
 app.include_router(export_router)
 app.include_router(judge_router)
+
+
+@app.get("/", tags=["System"])
+def root():
+    return {"service": "grounded-cv-jd-tailor-api", "status": "ok"}
 
 
 @app.get("/health", tags=["System"])

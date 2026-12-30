@@ -1,5 +1,8 @@
 from datetime import datetime, timezone
+import hashlib
+import hmac
 import secrets
+import time
 from urllib.parse import urlencode
 import uuid
 
@@ -33,16 +36,54 @@ class GoogleIdTokenRequest(BaseModel):
     id_token: str = Field(..., min_length=10)
 
 
-def _set_auth_cookie(response: Response, token: str, expire_hours: int) -> None:
+def _cookie_params(container: AppContainer) -> tuple[bool, str]:
+    """Use SameSite=None; Secure on HTTPS production (Vercel <-> Render),
+    and SameSite=Lax; Secure=False on local HTTP dev."""
+    if container.settings.is_https_production:
+        return True, "none"
+    return False, "lax"
+
+
+def _set_auth_cookie(
+    response: Response,
+    token: str,
+    expire_hours: int,
+    container: AppContainer,
+) -> None:
+    secure, samesite = _cookie_params(container)
     response.set_cookie(
         key=ACCESS_COOKIE_NAME,
         value=token,
         httponly=True,
-        samesite="lax",
-        secure=False,
+        samesite=samesite,
+        secure=secure,
         max_age=expire_hours * 3600,
         path="/",
     )
+
+
+def _create_signed_oauth_state(secret_key: str) -> str:
+    nonce = secrets.token_urlsafe(16)
+    ts = str(int(time.time()))
+    payload = f"{nonce}.{ts}"
+    sig = hmac.new(secret_key.encode("utf-8"), payload.encode("utf-8"), hashlib.sha256).hexdigest()[:24]
+    return f"{payload}.{sig}"
+
+
+def _verify_signed_oauth_state(state: str, secret_key: str, max_age_sec: int = 600) -> bool:
+    parts = (state or "").split(".")
+    if len(parts) != 3:
+        return False
+    nonce, ts_str, sig = parts
+    try:
+        ts = int(ts_str)
+    except ValueError:
+        return False
+    if abs(int(time.time()) - ts) > max_age_sec:
+        return False
+    payload = f"{nonce}.{ts_str}"
+    expected = hmac.new(secret_key.encode("utf-8"), payload.encode("utf-8"), hashlib.sha256).hexdigest()[:24]
+    return secrets.compare_digest(sig, expected)
 
 
 def _issue_session_auth(
@@ -59,7 +100,7 @@ def _issue_session_auth(
         secret_key=container.settings.jwt_secret_key,
         expire_hours=container.settings.jwt_expire_hours,
     )
-    _set_auth_cookie(response, token, container.settings.jwt_expire_hours)
+    _set_auth_cookie(response, token, container.settings.jwt_expire_hours, container)
     return AuthResponse(user=UserPublic.from_record(user_rec), access_token=token)
 
 
@@ -150,7 +191,7 @@ def _do_google_login_redirect(container: AppContainer) -> RedirectResponse:
             status_code=501,
             detail="Google Login chưa được cấu hình (thiếu GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET trong .env).",
         )
-    state = secrets.token_urlsafe(24)
+    state = _create_signed_oauth_state(container.settings.jwt_secret_key)
     params = urlencode(
         {
             "client_id": container.settings.google_client_id,
@@ -162,12 +203,14 @@ def _do_google_login_redirect(container: AppContainer) -> RedirectResponse:
             "prompt": "select_account",
         }
     )
+    secure, samesite = _cookie_params(container)
     resp = RedirectResponse(url=f"https://accounts.google.com/o/oauth2/v2/auth?{params}", status_code=302)
     resp.set_cookie(
         key=OAUTH_STATE_COOKIE,
         value=state,
         httponly=True,
-        samesite="lax",
+        samesite=samesite,
+        secure=secure,
         max_age=600,
         path="/",
     )
@@ -180,8 +223,11 @@ def _do_google_callback(
     saved_state: str | None,
     container: AppContainer,
 ) -> RedirectResponse:
-    if not saved_state or not secrets.compare_digest(saved_state, state):
-        return RedirectResponse(url=f"{container.settings.frontend_url}/login?error=invalid_oauth_state", status_code=302)
+    frontend_base = container.settings.frontend_url.rstrip("/")
+    cookie_matches = bool(saved_state and secrets.compare_digest(saved_state, state))
+    sig_valid = _verify_signed_oauth_state(state, container.settings.jwt_secret_key)
+    if not (cookie_matches or sig_valid):
+        return RedirectResponse(url=f"{frontend_base}/login?error=invalid_oauth_state", status_code=302)
 
     try:
         with httpx.Client(timeout=15.0) as client:
@@ -205,7 +251,7 @@ def _do_google_callback(
             info_resp.raise_for_status()
             profile = info_resp.json()
     except Exception:  # noqa: BLE001
-        return RedirectResponse(url=f"{container.settings.frontend_url}/login?error=google_exchange_failed", status_code=302)
+        return RedirectResponse(url=f"{frontend_base}/login?error=google_exchange_failed", status_code=302)
 
     try:
         user_rec = _upsert_google_user(
@@ -216,7 +262,7 @@ def _do_google_callback(
             container=container,
         )
     except HTTPException:
-        return RedirectResponse(url=f"{container.settings.frontend_url}/login?error=account_locked", status_code=302)
+        return RedirectResponse(url=f"{frontend_base}/login?error=account_locked", status_code=302)
 
     if user_rec.role == "admin":
         container.store.claim_orphan_sessions(user_rec.id)
@@ -228,9 +274,11 @@ def _do_google_callback(
         secret_key=container.settings.jwt_secret_key,
         expire_hours=container.settings.jwt_expire_hours,
     )
-    redirect = RedirectResponse(url=f"{container.settings.frontend_url}/", status_code=302)
-    redirect.delete_cookie(OAUTH_STATE_COOKIE, path="/")
-    _set_auth_cookie(redirect, jwt_tok, container.settings.jwt_expire_hours)
+    # Pass JWT in URL fragment (#token=...) as Safari/cross-site fallback alongside HttpOnly Cookie
+    redirect = RedirectResponse(url=f"{frontend_base}/#token={jwt_tok}", status_code=302)
+    secure, samesite = _cookie_params(container)
+    redirect.delete_cookie(OAUTH_STATE_COOKIE, path="/", samesite=samesite, secure=secure)
+    _set_auth_cookie(redirect, jwt_tok, container.settings.jwt_expire_hours, container)
     return redirect
 
 
@@ -266,8 +314,9 @@ def get_me(current_user: UserPublic = Depends(get_current_user)):
 
 @router.post("/auth/logout")
 @router.post("/api/auth/logout")
-def logout(response: Response):
-    response.delete_cookie(ACCESS_COOKIE_NAME, path="/")
+def logout(response: Response, container: AppContainer = Depends(get_container)):
+    secure, samesite = _cookie_params(container)
+    response.delete_cookie(ACCESS_COOKIE_NAME, path="/", samesite=samesite, secure=secure)
     return {"ok": True}
 
 

@@ -12,6 +12,7 @@ import { TopBar } from "@/components/layout/TopBar";
 import { TutorialModal } from "@/components/layout/TutorialModal";
 import {
   GuardrailApiError,
+  captureAuthTokenFromUrlHash,
   deleteSessionById,
   fetchHealth,
   fetchMe,
@@ -205,6 +206,7 @@ export function App() {
   // Kiểm tra trạng thái đăng nhập khi khởi động
   useEffect(() => {
     let active = true;
+    captureAuthTokenFromUrlHash();
     fetchHealth()
       .then((h) => active && setHealth(h))
       .catch(() => active && setHealth(null));
@@ -230,6 +232,7 @@ export function App() {
   // Route guard
   useEffect(() => {
     if (authLoading) return;
+    if (pathname === "/privacy") return;
     const isAuthRoute = pathname === "/login" || pathname === "/register";
 
     if (!currentUser && !isAuthRoute) {
@@ -570,6 +573,37 @@ export function App() {
         ?.scrollIntoView({ behavior: "smooth", block: "center" });
     });
   };
+
+  if (pathname === "/privacy") {
+    return (
+      <div className="min-h-screen bg-[#FAFAFA] px-4 py-12 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
+        <div className="mx-auto max-w-2xl rounded-xl border border-zinc-200/80 bg-white p-8 dark:border-zinc-800 dark:bg-zinc-900">
+          <h1 className="text-xl font-semibold tracking-tight">
+            Chính sách quyền riêng tư — grounded-cv-jd-tailor
+          </h1>
+          <div className="mt-4 space-y-3 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
+            <p>
+              Ứng dụng chỉ thu thập thông tin cơ bản (Tên, Email, Ảnh đại diện) khi bạn đăng
+              nhập bằng Google OAuth hoặc Email/Mật khẩu để cô lập và lưu lịch sử phiên phân
+              tích CV/JD riêng tư cho tài khoản của bạn.
+            </p>
+            <p>
+              Nội dung CV và Job Description bạn tải lên chỉ được dùng để phân tích, tối ưu hóa
+              và kiểm định trong chính phiên làm việc của bạn; người dùng khác không thể truy
+              cập. Bạn có thể xóa bất kỳ phiên làm việc nào bất cứ lúc nào.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => navigate(currentUser ? "/" : "/login")}
+            className="mt-6 rounded-lg bg-zinc-900 px-4 py-2 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900"
+          >
+            Quay lại ứng dụng
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (authLoading) {
     return (
