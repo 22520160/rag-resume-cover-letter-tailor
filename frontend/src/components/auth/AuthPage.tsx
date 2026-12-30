@@ -97,10 +97,10 @@ export function AuthPage({
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
-      <header className="flex h-14 items-center justify-between border-b border-zinc-200/80 bg-white px-6 dark:border-zinc-800 dark:bg-zinc-900">
+    <div className="flex min-h-screen flex-col bg-[#FAFAFA] text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
+      <header className="flex h-14 items-center justify-between border-b border-zinc-200/70 bg-white/80 px-6 backdrop-blur-sm dark:border-zinc-800 dark:bg-zinc-900/80">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-7 w-7 items-center justify-center rounded-md bg-indigo-600 font-mono text-xs font-semibold text-white">
+          <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-zinc-900 font-mono text-xs font-semibold text-white dark:bg-zinc-100 dark:text-zinc-900">
             G
           </div>
           <span className="text-sm font-semibold tracking-tight">
@@ -116,20 +116,20 @@ export function AuthPage({
           className="w-8 px-0"
         >
           {darkMode ? (
-            <Sun className="h-4 w-4" strokeWidth={1.6} />
+            <Sun className="h-4 w-4" strokeWidth={1.75} />
           ) : (
-            <Moon className="h-4 w-4" strokeWidth={1.6} />
+            <Moon className="h-4 w-4" strokeWidth={1.75} />
           )}
         </Button>
       </header>
 
-      <main className="flex flex-1 items-center justify-center px-4 py-10">
-        <div className="w-full max-w-md rounded-lg border border-zinc-200 bg-white p-7 dark:border-zinc-800 dark:bg-zinc-900">
+      <main className="flex flex-1 items-center justify-center px-4 py-12">
+        <div className="w-full max-w-md rounded-xl border border-zinc-200/80 bg-white p-8 dark:border-zinc-800 dark:bg-zinc-900">
           <div className="mb-6">
             <h1 className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
               {mode === "login" ? "Đăng nhập tài khoản" : "Tạo tài khoản mới"}
             </h1>
-            <p className="mt-1.5 text-sm text-zinc-500 dark:text-zinc-400">
+            <p className="mt-1.5 text-sm leading-relaxed text-zinc-500 dark:text-zinc-400">
               {mode === "login"
                 ? "Lịch sử tối ưu CV, Cover Letter và báo cáo Judge được lưu riêng tư theo tài khoản của bạn."
                 : "Bắt đầu tối ưu CV & soạn Cover Letter chuẩn chứng cứ, chống bịa đặt."}
@@ -137,7 +137,7 @@ export function AuthPage({
           </div>
 
           {error && (
-            <div className="mb-4 rounded-md border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs leading-relaxed text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">
+            <div className="mb-4 rounded-lg border border-rose-200/70 bg-rose-50 px-3.5 py-2.5 text-xs leading-relaxed text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">
               {error}
             </div>
           )}
@@ -146,22 +146,22 @@ export function AuthPage({
           <button
             type="button"
             onClick={handleGoogleClick}
-            className="flex h-10 w-full items-center justify-center gap-2.5 rounded-md border border-zinc-200 bg-white px-4 text-sm font-medium text-zinc-800 transition-colors hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:hover:bg-zinc-800"
+            className="flex h-10 w-full items-center justify-center gap-2.5 rounded-lg border border-zinc-200 bg-white px-4 text-sm font-medium text-zinc-800 transition-colors hover:border-zinc-300 hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100 dark:hover:bg-zinc-800"
           >
             <GoogleLogo />
             <span>Tiếp tục với Google</span>
           </button>
 
           <div className="my-5 flex items-center gap-3">
-            <div className="h-px flex-1 bg-zinc-200 dark:bg-zinc-800" />
+            <div className="h-px flex-1 bg-zinc-200/80 dark:bg-zinc-800" />
             <span className="text-xs text-zinc-400">hoặc dùng Email</span>
-            <div className="h-px flex-1 bg-zinc-200 dark:bg-zinc-800" />
+            <div className="h-px flex-1 bg-zinc-200/80 dark:bg-zinc-800" />
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-3.5">
             {mode === "register" && (
               <div>
-                <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+                <label className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
                   Họ và tên
                 </label>
                 <input
@@ -171,13 +171,13 @@ export function AuthPage({
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="Nguyễn Văn A"
-                  className="h-9 w-full rounded-md border border-zinc-200 bg-slate-50 px-3 text-sm text-zinc-900 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100"
+                  className="h-9 w-full rounded-lg border border-zinc-200/80 bg-[#FAFAFA] px-3 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-400 focus:bg-white focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100"
                 />
               </div>
             )}
 
             <div>
-              <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+              <label className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
                 Email
               </label>
               <input
@@ -186,12 +186,12 @@ export function AuthPage({
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="ban@example.com"
-                className="h-9 w-full rounded-md border border-zinc-200 bg-slate-50 px-3 text-sm text-zinc-900 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100"
+                className="h-9 w-full rounded-lg border border-zinc-200/80 bg-[#FAFAFA] px-3 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-400 focus:bg-white focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100"
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
+              <label className="mb-1.5 block text-xs font-medium text-zinc-700 dark:text-zinc-300">
                 Mật khẩu
               </label>
               <input
@@ -201,7 +201,7 @@ export function AuthPage({
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="Tối thiểu 6 ký tự"
-                className="h-9 w-full rounded-md border border-zinc-200 bg-slate-50 px-3 text-sm text-zinc-900 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100"
+                className="h-9 w-full rounded-lg border border-zinc-200/80 bg-[#FAFAFA] px-3 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-zinc-400 focus:bg-white focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100"
               />
             </div>
 
@@ -217,11 +217,11 @@ export function AuthPage({
                 : mode === "login"
                   ? "Đăng nhập"
                   : "Đăng ký tài khoản"}
-              <ArrowRight className="h-4 w-4" strokeWidth={1.6} />
+              <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
             </Button>
           </form>
 
-          <div className="mt-5 border-t border-zinc-100 pt-4 text-center text-xs text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
+          <div className="mt-6 border-t border-zinc-100 pt-4 text-center text-xs text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
             {mode === "login" ? (
               <>
                 Chưa có tài khoản?{" "}
@@ -231,7 +231,7 @@ export function AuthPage({
                     setError(null);
                     onNavigate("/register");
                   }}
-                  className="font-medium text-indigo-600 hover:underline dark:text-indigo-400"
+                  className="font-medium text-zinc-900 underline underline-offset-4 hover:text-zinc-700 dark:text-zinc-100 dark:hover:text-zinc-300"
                 >
                   Đăng ký ngay
                 </button>
@@ -245,7 +245,7 @@ export function AuthPage({
                     setError(null);
                     onNavigate("/login");
                   }}
-                  className="font-medium text-indigo-600 hover:underline dark:text-indigo-400"
+                  className="font-medium text-zinc-900 underline underline-offset-4 hover:text-zinc-700 dark:text-zinc-100 dark:hover:text-zinc-300"
                 >
                   Đăng nhập
                 </button>
@@ -253,8 +253,8 @@ export function AuthPage({
             )}
           </div>
 
-          <div className="mt-4 flex items-center justify-center gap-1.5 text-[11px] text-zinc-400">
-            <ShieldCheck className="h-3.5 w-3.5" />
+          <div className="mt-4 flex items-center justify-center gap-1.5 text-xs text-zinc-400">
+            <ShieldCheck className="h-4 w-4" strokeWidth={1.75} />
             <span>Dữ liệu CV của mỗi người dùng được cô lập riêng biệt.</span>
           </div>
         </div>

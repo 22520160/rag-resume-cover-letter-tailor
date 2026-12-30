@@ -148,69 +148,67 @@ export function EmptyState({
   };
 
   return (
-    <main className="mx-auto flex max-w-5xl flex-col px-4 py-7">
+    <main className="mx-auto flex w-full max-w-5xl flex-col px-4 py-9 sm:px-6">
       {/* Tiêu đề */}
-      <div className="mb-5 flex flex-col justify-between gap-3 border-b border-zinc-200 pb-4 sm:flex-row sm:items-end dark:border-zinc-800">
+      <div className="mb-7 flex flex-col justify-between gap-4 border-b border-zinc-200/80 pb-6 sm:flex-row sm:items-end dark:border-zinc-800">
         <div>
-          <div className="mb-2 flex items-center gap-2">
-            <Badge tone="accent" mono>
+          <div className="mb-2.5 flex items-center gap-2">
+            <Badge tone="neutral" mono>
               DUAL-INDEX RAG
             </Badge>
             <Badge tone="matched" mono>
               CHỐNG ẢO GIÁC
             </Badge>
           </div>
-          <h1 className="text-xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
+          <h1 className="text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
             Tối ưu CV &amp; soạn Cover Letter bám sát sự thật từ CV gốc
           </h1>
-          <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
+          <p className="mt-1.5 text-sm leading-relaxed text-zinc-500 dark:text-zinc-400">
             Mọi đề xuất chỉnh sửa và đoạn thư giới thiệu đều gắn mã trích dẫn{" "}
-            <span className="font-mono text-xs">fact_id</span> từ CV gốc và được kiểm chứng trước khi xuất file.
+            <span className="font-mono text-xs text-zinc-700 dark:text-zinc-300">fact_id</span>{" "}
+            từ CV gốc và được kiểm chứng trước khi xuất file.
           </p>
         </div>
 
         <Button variant="secondary" size="sm" onClick={onOpenTutorial}>
-          <BookOpen className="h-3.5 w-3.5" strokeWidth={1.6} />
+          <BookOpen className="h-4 w-4" strokeWidth={1.75} />
           Xem hướng dẫn chi tiết
         </Button>
       </div>
 
-      {/* Thanh Tutorial 4 bước trực quan (có thể thu gọn) */}
-      <section className="mb-5 rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+      {/* Thanh Tutorial 4 bước trực quan (phẳng, phân tách bằng đường kẻ mảnh) */}
+      <section className="mb-7 overflow-hidden rounded-xl border border-zinc-200/80 bg-white dark:border-zinc-800 dark:bg-zinc-900">
         <button
           type="button"
           onClick={() => setShowGuide((v) => !v)}
-          className="flex w-full items-center justify-between px-4 py-2.5 text-left"
+          className="flex w-full items-center justify-between px-5 py-3 text-left transition-colors hover:bg-zinc-50/70 dark:hover:bg-zinc-800/40"
         >
-          <span className="text-xs font-semibold text-zinc-800 dark:text-zinc-200">
+          <span className="text-xs font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
             Quy trình sử dụng nhanh (4 bước)
           </span>
-          <span className="flex items-center gap-1 text-[11px] text-zinc-500">
+          <span className="flex items-center gap-1 text-xs text-zinc-400">
             {showGuide ? "Thu gọn" : "Mở rộng"}
             {showGuide ? (
-              <ChevronUp className="h-3.5 w-3.5" />
+              <ChevronUp className="h-4 w-4" strokeWidth={1.75} />
             ) : (
-              <ChevronDown className="h-3.5 w-3.5" />
+              <ChevronDown className="h-4 w-4" strokeWidth={1.75} />
             )}
           </span>
         </button>
 
         {showGuide && (
-          <div className="grid grid-cols-1 gap-3 border-t border-zinc-200 p-4 sm:grid-cols-2 lg:grid-cols-4 dark:border-zinc-800">
+          <div className="grid grid-cols-1 divide-y divide-zinc-100 border-t border-zinc-200/80 sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-y-0 dark:divide-zinc-800 dark:border-zinc-800">
             {QUICK_STEPS.map((s) => (
-              <div
-                key={s.num}
-                className="rounded-md border border-zinc-200/80 bg-slate-50/70 p-3 dark:border-zinc-800 dark:bg-zinc-950/70"
-              >
-                <div className="mb-1 flex items-center gap-2">
-                  <span className="font-mono text-[11px] font-semibold text-indigo-600 dark:text-indigo-400">
+              <div key={s.num} className="p-4">
+                <div className="mb-1.5 flex items-center gap-2">
+                  <span className="font-mono text-xs font-medium text-zinc-400">
                     {s.num}
                   </span>
-                  <h3 className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                  <h3 className="text-xs font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
                     {s.title}
                   </h3>
                 </div>
-                <p className="text-[11.5px] leading-relaxed text-zinc-600 dark:text-zinc-400">
+                <p className="text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
                   {s.desc}
                 </p>
               </div>
@@ -257,22 +255,22 @@ export function EmptyState({
       )}
 
       {/* Khu vực nhập CV và JD */}
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
         {/* Trái: CV gốc */}
         <section
           className={cn(
-            "flex flex-col rounded-lg border bg-white p-4 dark:bg-zinc-900",
+            "flex flex-col rounded-xl border bg-white p-5 transition-colors dark:bg-zinc-900",
             activeViolation?.field === "cv"
               ? "border-rose-300 dark:border-rose-800"
-              : "border-zinc-200 dark:border-zinc-800"
+              : "border-zinc-200/80 hover:border-zinc-300 dark:border-zinc-800 dark:hover:border-zinc-700"
           )}
         >
-          <div className="mb-3 flex items-center justify-between gap-2">
+          <div className="mb-3.5 flex items-center justify-between gap-2">
             <div>
-              <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+              <h2 className="text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
                 1. CV gốc của bạn
               </h2>
-              <p className="text-xs text-zinc-500">
+              <p className="mt-0.5 text-xs text-zinc-500">
                 .pdf, .docx, .md, .txt (tối đa 5 MB · 10 trang PDF) hoặc dán text
               </p>
             </div>
@@ -291,15 +289,15 @@ export function EmptyState({
               size="xs"
               onClick={() => fileInputRef.current?.click()}
             >
-              <Upload className="h-3 w-3" strokeWidth={1.6} />
+              <Upload className="h-3.5 w-3.5" strokeWidth={1.75} />
               Tải file CV
             </Button>
           </div>
 
           {activeViolation?.field === "cv" && (
-            <div className="mb-3 flex items-start justify-between gap-2 rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800 dark:border-rose-900/70 dark:bg-rose-950/40 dark:text-rose-200">
+            <div className="mb-3 flex items-start justify-between gap-2 rounded-lg border border-rose-200/70 bg-rose-50 px-3 py-2.5 text-xs text-rose-800 dark:border-rose-900/70 dark:bg-rose-950/40 dark:text-rose-200">
               <div className="flex items-start gap-2">
-                <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-600 dark:text-rose-400" />
+                <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" strokeWidth={1.75} />
                 <div>
                   <span className="mr-1.5 font-mono text-[10.5px] font-semibold">
                     [{activeViolation.error_code}]
@@ -320,9 +318,9 @@ export function EmptyState({
           )}
 
           {cvFile && (
-            <div className="mb-3 flex items-center justify-between rounded-md border border-indigo-200 bg-indigo-50/60 px-3 py-2 text-xs text-indigo-800 dark:border-indigo-800/60 dark:bg-indigo-950/40 dark:text-indigo-200">
-              <span className="flex items-center gap-2 font-mono">
-                <FileText className="h-3.5 w-3.5" />
+            <div className="mb-3 flex items-center justify-between rounded-lg border border-zinc-200/80 bg-zinc-50 px-3 py-2 text-xs text-zinc-800 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-200">
+              <span className="flex items-center gap-2 font-mono text-xs">
+                <FileText className="h-4 w-4 text-zinc-500" strokeWidth={1.75} />
                 {cvFile.name} ({Math.max(1, Math.round(cvFile.size / 1024))} KB)
               </span>
               <button
@@ -332,7 +330,7 @@ export function EmptyState({
                   clearViolations();
                   if (fileInputRef.current) fileInputRef.current.value = "";
                 }}
-                className="text-[11px] font-medium underline hover:opacity-80"
+                className="text-xs font-medium text-zinc-500 underline hover:text-zinc-900 dark:hover:text-zinc-100"
               >
                 Gỡ file
               </button>
@@ -350,11 +348,11 @@ export function EmptyState({
             disabled={Boolean(cvFile)}
             placeholder="Hoặc dán trực tiếp nội dung CV của bạn (Markdown / văn bản thuần)..."
             rows={12}
-            className="w-full flex-1 resize-none rounded-md border border-zinc-200 bg-slate-50 p-3 font-mono text-xs leading-relaxed text-zinc-800 placeholder:text-zinc-400 focus:border-indigo-500 focus:bg-white focus:outline-none disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-200 dark:focus:bg-zinc-950"
+            className="w-full flex-1 resize-none rounded-lg border border-zinc-200/80 bg-[#FAFAFA] p-3.5 font-mono text-xs leading-relaxed text-zinc-800 placeholder:text-zinc-400 focus:border-zinc-400 focus:bg-white focus:outline-none disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-200 dark:focus:border-zinc-600 dark:focus:bg-zinc-950"
           />
 
           {!cvFile && (
-            <div className="mt-1.5 flex items-center justify-between font-mono text-[10.5px] text-zinc-400">
+            <div className="mt-2 flex items-center justify-between font-mono text-[11px] text-zinc-400">
               <span>
                 {cvCharCount > 0 &&
                 cvCharCount < MIN_TEXT_CHARS &&
@@ -377,18 +375,18 @@ export function EmptyState({
         {/* Phải: Mô tả công việc (JD) */}
         <section
           className={cn(
-            "flex flex-col rounded-lg border bg-white p-4 dark:bg-zinc-900",
+            "flex flex-col rounded-xl border bg-white p-5 transition-colors dark:bg-zinc-900",
             activeViolation?.field === "jd"
               ? "border-rose-300 dark:border-rose-800"
-              : "border-zinc-200 dark:border-zinc-800"
+              : "border-zinc-200/80 hover:border-zinc-300 dark:border-zinc-800 dark:hover:border-zinc-700"
           )}
         >
-          <div className="mb-3 flex items-center justify-between gap-2">
+          <div className="mb-3.5 flex items-center justify-between gap-2">
             <div>
-              <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+              <h2 className="text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
                 2. Mô tả công việc (Job Description)
               </h2>
-              <p className="text-xs text-zinc-500">
+              <p className="mt-0.5 text-xs text-zinc-500">
                 .pdf, .docx, .md, .txt (tối đa 5 MB · 15 trang PDF) hoặc dán text
               </p>
             </div>
@@ -407,15 +405,15 @@ export function EmptyState({
               size="xs"
               onClick={() => jdFileInputRef.current?.click()}
             >
-              <Upload className="h-3 w-3" strokeWidth={1.6} />
+              <Upload className="h-3.5 w-3.5" strokeWidth={1.75} />
               Tải file JD
             </Button>
           </div>
 
           {activeViolation?.field === "jd" && (
-            <div className="mb-3 flex items-start justify-between gap-2 rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800 dark:border-rose-900/70 dark:bg-rose-950/40 dark:text-rose-200">
+            <div className="mb-3 flex items-start justify-between gap-2 rounded-lg border border-rose-200/70 bg-rose-50 px-3 py-2.5 text-xs text-rose-800 dark:border-rose-900/70 dark:bg-rose-950/40 dark:text-rose-200">
               <div className="flex items-start gap-2">
-                <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-600 dark:text-rose-400" />
+                <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" strokeWidth={1.75} />
                 <div>
                   <span className="mr-1.5 font-mono text-[10.5px] font-semibold">
                     [{activeViolation.error_code}]
@@ -436,9 +434,9 @@ export function EmptyState({
           )}
 
           {jdFile && (
-            <div className="mb-3 flex items-center justify-between rounded-md border border-indigo-200 bg-indigo-50/60 px-3 py-2 text-xs text-indigo-800 dark:border-indigo-800/60 dark:bg-indigo-950/40 dark:text-indigo-200">
-              <span className="flex items-center gap-2 font-mono">
-                <FileText className="h-3.5 w-3.5" />
+            <div className="mb-3 flex items-center justify-between rounded-lg border border-zinc-200/80 bg-zinc-50 px-3 py-2 text-xs text-zinc-800 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-200">
+              <span className="flex items-center gap-2 font-mono text-xs">
+                <FileText className="h-4 w-4 text-zinc-500" strokeWidth={1.75} />
                 {jdFile.name} ({Math.max(1, Math.round(jdFile.size / 1024))} KB)
               </span>
               <button
@@ -448,7 +446,7 @@ export function EmptyState({
                   clearViolations();
                   if (jdFileInputRef.current) jdFileInputRef.current.value = "";
                 }}
-                className="text-[11px] font-medium underline hover:opacity-80"
+                className="text-xs font-medium text-zinc-500 underline hover:text-zinc-900 dark:hover:text-zinc-100"
               >
                 Gỡ file
               </button>
@@ -466,11 +464,11 @@ export function EmptyState({
             disabled={Boolean(jdFile)}
             placeholder="Hoặc dán trực tiếp nội dung JD doanh nghiệp (yêu cầu kỹ năng, kinh nghiệm, trách nhiệm công việc)..."
             rows={12}
-            className="w-full flex-1 resize-none rounded-md border border-zinc-200 bg-slate-50 p-3 font-mono text-xs leading-relaxed text-zinc-800 placeholder:text-zinc-400 focus:border-indigo-500 focus:bg-white focus:outline-none disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-200 dark:focus:bg-zinc-950"
+            className="w-full flex-1 resize-none rounded-lg border border-zinc-200/80 bg-[#FAFAFA] p-3.5 font-mono text-xs leading-relaxed text-zinc-800 placeholder:text-zinc-400 focus:border-zinc-400 focus:bg-white focus:outline-none disabled:opacity-50 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-200 dark:focus:border-zinc-600 dark:focus:bg-zinc-950"
           />
 
           {!jdFile && (
-            <div className="mt-1.5 flex items-center justify-between font-mono text-[10.5px] text-zinc-400">
+            <div className="mt-2 flex items-center justify-between font-mono text-[11px] text-zinc-400">
               <span>
                 {jdCharCount > 0 &&
                 jdCharCount < MIN_TEXT_CHARS &&
@@ -492,14 +490,14 @@ export function EmptyState({
       </div>
 
       {/* Thanh hành động */}
-      <div className="mt-4 flex flex-col items-start justify-between gap-3 rounded-lg border border-zinc-200 bg-white px-4 py-3 lg:flex-row lg:items-center dark:border-zinc-800 dark:bg-zinc-900">
-        <div className="flex flex-wrap items-center gap-4">
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1 text-xs font-medium text-zinc-700 dark:text-zinc-300">
-              <Languages className="h-3.5 w-3.5 text-zinc-500" />
-              Ngôn ngữ xuất:
+      <div className="mt-5 flex flex-col items-start justify-between gap-3 rounded-xl border border-zinc-200/80 bg-white px-5 py-3.5 lg:flex-row lg:items-center dark:border-zinc-800 dark:bg-zinc-900">
+        <div className="flex flex-wrap items-center gap-5">
+          <div className="flex items-center gap-2.5">
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-zinc-600 dark:text-zinc-300">
+              <Languages className="h-4 w-4 text-zinc-400" strokeWidth={1.75} />
+              Ngôn ngữ xuất
             </span>
-            <div className="inline-flex rounded-md border border-zinc-200 bg-slate-50 p-0.5 dark:border-zinc-800 dark:bg-zinc-950">
+            <div className="inline-flex rounded-lg bg-zinc-100 p-1 dark:bg-zinc-800/90">
               {(
                 [
                   { id: "auto", label: "Tự động" },
@@ -512,10 +510,10 @@ export function EmptyState({
                   type="button"
                   onClick={() => setOutputLanguage(opt.id)}
                   className={cn(
-                    "rounded px-2.5 py-1 text-xs font-medium transition-colors",
+                    "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
                     outputLanguage === opt.id
-                      ? "bg-white text-indigo-700 shadow-sm dark:bg-zinc-800 dark:text-indigo-300"
-                      : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
+                      ? "bg-white text-zinc-900 shadow-xs dark:bg-zinc-900 dark:text-zinc-100"
+                      : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200"
                   )}
                 >
                   {opt.label}
@@ -524,12 +522,12 @@ export function EmptyState({
             </div>
           </div>
 
-          <label className="flex cursor-pointer items-center gap-2 text-xs text-zinc-600 dark:text-zinc-400">
+          <label className="flex cursor-pointer items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
             <input
               type="checkbox"
               checked={useLlmIngest}
               onChange={(e) => setUseLlmIngest(e.target.checked)}
-              className="h-3.5 w-3.5 rounded border-zinc-300 text-indigo-600 focus:ring-indigo-500"
+              className="h-3.5 w-3.5 rounded border-zinc-300 accent-zinc-900 dark:accent-zinc-100"
             />
             Dùng LLM hỗ trợ tách CV/JD
           </label>
@@ -542,42 +540,42 @@ export function EmptyState({
           onClick={handleSubmitClick}
         >
           Phân tích &amp; Tạo bản nháp
-          <ArrowRight className="h-4 w-4" strokeWidth={1.6} />
+          <ArrowRight className="h-4 w-4" strokeWidth={1.75} />
         </Button>
       </div>
 
-      {/* Danh sách phiên làm việc gần đây đã lưu trong Database */}
+      {/* Danh sách phiên làm việc gần đây (dạng danh sách kẻ mảnh, không lồng card) */}
       {history.length > 0 && (
-        <section className="mt-6 rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
-          <div className="mb-3 flex items-center justify-between">
+        <section className="mt-8 overflow-hidden rounded-xl border border-zinc-200/80 bg-white dark:border-zinc-800 dark:bg-zinc-900">
+          <div className="flex items-center justify-between border-b border-zinc-100 px-5 py-3.5 dark:border-zinc-800">
             <div className="flex items-center gap-2">
-              <History className="h-4 w-4 text-zinc-500" strokeWidth={1.6} />
-              <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+              <History className="h-4 w-4 text-zinc-400" strokeWidth={1.75} />
+              <h2 className="text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
                 Phiên làm việc gần đây ({history.length})
               </h2>
             </div>
-            <span className="text-xs text-zinc-500">
-              Bấm vào bất kỳ phiên nào để mở lại tiếp tục duyệt
+            <span className="text-xs text-zinc-400">
+              Bấm vào phiên để mở lại tiếp tục duyệt
             </span>
           </div>
 
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <div className="divide-y divide-zinc-100 dark:divide-zinc-800/80">
             {history.slice(0, 6).map((item) => (
               <div
                 key={item.session_id}
-                className="group flex items-center justify-between gap-2 rounded-md border border-zinc-200/80 bg-slate-50/70 px-3.5 py-2.5 transition-colors hover:border-indigo-300 hover:bg-white dark:border-zinc-800 dark:bg-zinc-950/70 dark:hover:border-indigo-700 dark:hover:bg-zinc-900"
+                className="group flex items-center justify-between gap-3 px-5 py-3.5 transition-colors hover:bg-zinc-50/70 dark:hover:bg-zinc-800/40"
               >
                 <button
                   type="button"
                   onClick={() => onSelectSession(item.session_id)}
                   className="min-w-0 flex-1 text-left"
                 >
-                  <div className="truncate text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                  <div className="truncate text-sm font-medium tracking-tight text-zinc-900 dark:text-zinc-100">
                     {item.target_role || item.candidate_name}
                     {item.company_name ? ` · ${item.company_name}` : ""}
                   </div>
-                  <div className="mt-1 flex flex-wrap items-center gap-x-2 text-[11px] text-zinc-500 dark:text-zinc-400">
-                    <span>{item.candidate_name}</span>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-zinc-400">
+                    <span className="text-zinc-500 dark:text-zinc-400">{item.candidate_name}</span>
                     <span>·</span>
                     <span className="font-mono">
                       {item.jd_reqs_count} JD · {item.accepted_diffs_count}/{item.diffs_count} CV
@@ -585,8 +583,8 @@ export function EmptyState({
                     {item.updated_at && (
                       <>
                         <span>·</span>
-                        <span className="inline-flex items-center gap-0.5">
-                          <Clock className="h-2.5 w-2.5" />
+                        <span className="inline-flex items-center gap-1 font-mono">
+                          <Clock className="h-3 w-3" strokeWidth={1.75} />
                           {new Date(item.updated_at).toLocaleString("vi-VN", {
                             day: "2-digit",
                             month: "2-digit",
@@ -603,9 +601,9 @@ export function EmptyState({
                   type="button"
                   onClick={() => onDeleteSession(item.session_id)}
                   title="Xóa phiên này"
-                  className="rounded p-1 text-zinc-400 opacity-0 transition-opacity hover:bg-rose-50 hover:text-rose-600 group-hover:opacity-100 dark:hover:bg-rose-950/50 dark:hover:text-rose-400"
+                  className="rounded-lg p-1.5 text-zinc-400 opacity-0 transition-opacity hover:bg-rose-50 hover:text-rose-600 group-hover:opacity-100 dark:hover:bg-rose-950/50 dark:hover:text-rose-400"
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
+                  <Trash2 className="h-4 w-4" strokeWidth={1.75} />
                 </button>
               </div>
             ))}

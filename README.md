@@ -1,75 +1,80 @@
 # grounded-cv-jd-tailor
 
-Hệ thống **Dual-Index RAG Resume Tailor & Cover Letter Generator** giúp tối ưu CV và soạn thư giới thiệu (Cover Letter) bám sát Job Description (JD) và **tuyệt đối trung thực với sự thật trong CV gốc** — hạn chế tối đa ảo giác (hallucination) nhờ trích dẫn chứng cứ bắt buộc và bộ kiểm chứng hậu sinh (Post-Generation Verifier).
-
-> **Trạng thái:** Hoàn thiện MVP (Phase 1–4) · Đã kiểm thử bằng `pytest` và bộ đánh giá chống bịa đặt (`eval/run_eval.py`)
-
----
-
-## Tại sao cần dự án này?
-
-Đa số công cụ sửa CV bằng LLM chỉ nhồi toàn bộ CV và JD vào một prompt rồi yêu cầu "viết lại cho khớp", dễ dẫn đến **tự bịa kỹ năng, thổi phồng số liệu/KPI và thêm chứng chỉ không có thật**.
-
-**`grounded-cv-jd-tailor`** giải quyết bài toán này bằng 4 nguyên tắc cốt lõi:
-1. **Dual-Index RAG:** Tách biệt hoàn toàn 2 nguồn tri thức — `cv_facts` (nguồn sự thật từ CV gốc) và `jd_reqs` (yêu cầu mục tiêu từ JD).
-2. **Phân loại Coverage & Hard Context Isolation:** Chấm từng yêu cầu JD thành `matched` | `adjacent` | `missing`. Các yêu cầu `missing` bị **cách ly hoàn toàn** khỏi bước viết nháp và chỉ đưa ra dưới dạng câu hỏi Skill Gap cho người dùng.
-3. **Citation-Backed Drafting:** Mọi bullet CV đề xuất sửa (`DiffItem`) và đoạn thân bài Cover Letter (`CoverLetterBlock`) đều bắt buộc gắn `source_fact_ids` hợp lệ từ `cv_facts`.
-4. **Post-Generation Verifier & Human-in-the-Loop:** Tự động kiểm tra ngược citation, số liệu/KPI, mốc năm, công nghệ/kỹ năng và chặn xuất file nếu mục đã duyệt vẫn còn lỗi xác thực.
+Hệ thống **Dual-Index RAG Resume Tailor & Cover Letter Generator** giúp tối ưu CV và soạn thư giới thiệu (Cover Letter) bám sát Job Description (JD) và **tuyệt đối trung thực với sự thật trong CV gốc** — chống ảo giác (hallucination) nhờ 4 lớp Input Guardrails, trích dẫn chứng cứ bắt buộc (`F00x`), Post-Generation Verifier, và LLM-as-a-Judge tách riêng CV / Cover Letter kèm Rollback & xuất PDF/DOCX chuẩn ATS.
 
 ---
 
 ## Kiến trúc hệ thống
 
 ```text
-[CV gốc (PDF / DOCX / MD / TXT)]      [Job Description (Text)]
-               │                                 │
-               ▼                                 ▼
-   Tách Atomic Facts (cv_facts)       Tách Requirements (jd_reqs)
-               │                                 │
-               └────────────────┬────────────────┘
-                                ▼
-  Hybrid Retrieval (PostgreSQL pgvector + tsvector FTS + RRF)
-         (có fallback SQLite FTS5 + Vector cho test/offline)
-                                │
-                                ▼
-             Phân loại Coverage & Skill Gap
-        (matched | adjacent | missing + câu hỏi gợi ý)
-                                │
-                                ▼
-    Citation-Backed Drafting (CV Diff + Cover Letter Blocks)
-              [Loại bỏ hoàn toàn các mục missing]
-                                │
-                                ▼
-       Post-Generation Verifier (Rule-based + LLM NLI)
-                                │
-                                ▼
-  Frontend Streamlit 3 cột (Accept / Reject → Xuất MD/DOCX/PDF)
+[CV gốc (.pdf/.docx/.md/.txt hoặc text)]   [JD (.pdf/.docx/.md/.txt hoặc text)]
+                     │                                      │
+                     └──────────────────┬───────────────────┘
+                                        ▼
+         Input Guardrails 4 lớp (0 token: Magic Bytes, Scan PDF,
+           Độ dài, Heuristic CV/JD, Swap Detection, Prompt Injection)
+                                        │
+                                        ▼
+   Dual-Index Hybrid RAG (PostgreSQL pgvector + tsvector FTS + RRF)
+           (tách biệt cv_facts ↔ jd_reqs; fallback SQLite FTS5)
+                                        │
+                                        ▼
+        Phân loại Coverage & Hard Context Isolation
+   (matched | adjacent | missing → chặn missing & tạo câu hỏi Skill Gap)
+                                        │
+                                        ▼
+  Citation-Backed Drafting (CV Diff + Cover Letter 1 trang A4 tối giản)
+                                        │
+                                        ▼
+    Post-Generation Verifier (Rule-based + NLI) → Focused Workspace 3 Tab
+                                        │
+                                        ▼
+  Modal Kiểm định AI & Xuất file:
+   ├── LLM-as-a-Judge tách riêng CV / Cover Letter (cache DB + localStorage)
+   ├── AI tự sửa theo báo cáo Judge + Snapshot Rollback khi tụt điểm
+   ├── Chuyển đổi ngôn ngữ Auto / EN / VI (cache 2 ngôn ngữ 0 token)
+   ├── Sửa tay trực tiếp + Giữ style file CV gốc (.docx in-place / .pdf style)
+   └── Xuất file thật chuẩn ATS (.PDF / .DOCX)
 ```
 
 ---
 
-## Tính năng chính
+## Tính năng nổi bật
 
-- **Structured Ingestion:** Đọc `.pdf` (`pymupdf` có sắp xếp block theo tọa độ + phát hiện PDF scan ít chữ), `.docx` (`python-docx`), `.md`/`.txt`; tách thành `CvFact` (`fact_id`, `section`, `role`, `period`, `content`, `metrics`, `entities`) và `JdReq` (`must_have`, `nice_to_have`, `responsibility`).
-- **Dual-Index Hybrid Search:** Kết hợp tìm kiếm ngữ nghĩa (`pgvector` cosine `<=>`) và tìm kiếm từ khóa (`tsvector` / `SQLite FTS5`) bằng thuật toán **Reciprocal Rank Fusion (RRF)** theo từng `session_id`.
-- **Coverage & Skill Gap Analysis:**
-  - `matched`: Có bằng chứng trực tiếp trong CV.
-  - `adjacent`: Có kinh nghiệm tương đương/liền kề (VD: CV có RabbitMQ, JD cần Kafka) — diễn đạt thận trọng, không phóng đại.
-  - `missing`: **Cấm đưa vào CV/Cover Letter**, hiển thị câu hỏi gợi ý để người dùng tự xác nhận/bổ sung.
-- **Post-Generation Verifier 2 tầng:**
-  - *Tầng 1 (Deterministic):* Khóa số liệu/KPI, khóa mốc năm, kiểm tra `source_fact_ids` hợp lệ, phát hiện rò rỉ từ khóa `missing` và công cụ không có trong CV gốc.
-  - *Tầng 2 (Semantic NLI):* Dùng LLM kiểm tra chéo tuyên bố bị thổi phồng khi chạy live mode.
-- **Frontend 3 cột & Export Gate:** Duyệt Accept / Reject từng `DiffItem` và từng block Cover Letter trên Frontend; chỉ xuất `.md`, `.docx`, `.pdf` (qua `fpdf2`, hỗ trợ font Unicode tiếng Việt trên Windows) cho các mục đã `accepted` và chặn xuất (HTTP 409) nếu còn lỗi `error` chưa xử lý.
+- **Input Guardrails 4 lớp (chạy trước RAG/LLM, 0 token):**
+  - Kiểm tra định dạng, MIME type & magic bytes (`.pdf`, `.docx`, `.md`, `.txt`), giới hạn 5 MB, giới hạn 10 trang PDF (CV) / 15 trang PDF (JD), phát hiện **PDF ảnh scan** (`SCANNED_PDF`), giới hạn độ dài 100–30.000 ký tự.
+  - Heuristic song ngữ Anh–Việt kiểm tra đúng loại tài liệu, chặn nội dung rác và phát hiện **dán nhầm ô CV ↔ JD** (`POSSIBLE_CV_JD_SWAP`) kèm nút đổi chỗ 1-click.
+  - Quét **Prompt Injection** cả tiếng Anh & tiếng Việt (`PROMPT_INJECTION_DETECTED`) và cô lập dữ liệu trong thẻ `<cv_content>` / `<jd_content>` ở mọi prompt LLM.
+- **Dual-Index RAG & Chống ảo giác tuyệt đối:**
+  - Tách CV gốc thành `cv_facts` (`F001..`) và JD thành `jd_reqs` (`R001..` theo `must_have`, `responsibility`, `nice_to_have`), hỗ trợ cả tải file lẫn dán văn bản cho cả CV và JD.
+  - Hybrid Retrieval kết hợp vector search (`pgvector`) + từ khóa (`tsvector` / `SQLite FTS5`) qua **RRF**, phân loại `matched` / `adjacent` / `missing` (chặn tuyệt đối mục `missing` khỏi bản nháp).
+  - Post-Generation Verifier kiểm tra ngược citation, số liệu/KPI, mốc năm và công nghệ trước khi cho phép xuất file.
+- **Giao diện Linear / Vercel Focused Workspace (3 Tab tập trung):**
+  - Font **`Be Vietnam Pro`** + **`JetBrains Mono`**, nền sáng `#FAFAFA` mặc định có nút chuyển Dark Mode.
+  - 3 tab tập trung: **01 Phân tích JD** → **02 Sửa CV** (phím tắt `J`/`K`/`A`/`R`) → **03 Cover Letter**, kèm sidebar đối chiếu nguyên văn câu gốc (`F00x`/`R00x`) và lịch sử phiên lưu bền vững trong DB.
+- **LLM-as-a-Judge tách riêng CV / Cover Letter, AI Refine & Rollback:**
+  - Chấm điểm tách biệt **CV** (Groundedness, JD Alignment, ATS Readability) và **Cover Letter** (Groundedness, JD Alignment, Tone Naturalness) bằng `deepseek-reasoner` (`temperature=0`), lưu cache theo `session_id` trong DB + `localStorage` (không chấm lại khi đóng/mở modal hay F5).
+  - Hỗ trợ **Bỏ qua / Hoàn tác** từng lỗi, **AI sửa mục này** hoặc **AI tự sửa tất cả lỗi chưa bỏ qua**, và **Sửa tay trực tiếp** trong modal.
+  - **Snapshot Rollback (`/revert`):** Tự động chụp snapshot trước khi AI sửa; nếu chấm lại bị tụt điểm sẽ hiện nút **[Quay lại bản cũ]** để khôi phục nguyên vẹn nội dung và báo cáo Judge cũ.
+- **Chuyển đổi ngôn ngữ `Auto` / `EN` / `VI` (Cache 2 chiều 0 token):**
+  - Tiêu đề mục CV thuần tiếng Anh (`Experience`, `Projects`, `Skills`...) hoặc thuần tiếng Việt; Cover Letter chuẩn mẫu tối giản 1 trang A4 (`Application for...` / `Đơn ứng tuyển...`, đúng 3 đoạn văn xuôi không bullet).
+  - Tự động chuẩn hóa **Tên ứng viên** (`Phạm Lê Chuẩn` ↔ `Pham Le Chuan`) và **Địa chỉ / Location** (`Phường Thạnh Mỹ Tây, TP. Hồ Chí Minh` ↔ `Thanh My Tay Ward, Ho Chi Minh City`), lưu cache cả 2 bản `vi` & `en` trong session để chuyển qua lại tức thì không tốn token (tự động xóa cache ngôn ngữ đối diện khi chỉnh sửa).
+- **Giữ nguyên style CV gốc khi xuất PDF / DOCX:**
+  - Với CV gốc `.docx`: thay thế nội dung **in-place** trên bản sao file gốc để giữ 100% font, màu sắc, bảng biểu, layout.
+  - Với CV gốc `.pdf`: trích xuất `original_style` (font, cỡ chữ, bảng màu, 1/2 cột, thứ tự mục) qua `PyMuPDF` để giữ nguyên diện mạo khi xem trước & xuất file, kèm chế độ gọn ép 1 trang.
+- **Xác thực, Cô lập dữ liệu User & Admin Dashboard (`/admin`):**
+  - Đăng nhập bằng **Google OAuth** và **Email / Mật khẩu** (`scrypt` + JWT lưu `HttpOnly Cookie`), tự động gán quyền `admin` cho email trong `ADMIN_EMAILS`.
+  - Cô lập dữ liệu chặt chẽ theo `user_id` (trả `403 Forbidden` nếu truy cập chéo phiên người khác).
+  - Trang quản trị `/admin` gồm 4 tab: **Tổng quan**, **Quản lý người dùng** (đổi role, khóa/mở khóa, chặn tự khóa), **Quản lý phiên**, và **API Usage & Chi phí** (theo dõi Request, Token Input/Output, Chi phí USD ước tính, Tỷ lệ lỗi, Latency, biểu đồ theo ngày, Breakdown theo Model/Tính năng, Top User, và Log API phân trang).
 
 ---
 
 ## Công nghệ sử dụng
 
-- **Backend:** Python 3.11+, FastAPI, Pydantic v2 (`extra="forbid"`)
-- **Frontend:** React + TypeScript + Vite + Tailwind CSS (bố cục 3 cột phong cách Linear/Vercel, mặc định Light Mode có nút chuyển Dark Mode, phím tắt `J`/`K`/`A`/`R` và Evidence Popover)
-- **LLM & Embedding:** **DeepSeek API** (mặc định `deepseek-chat` qua `https://api.deepseek.com`) + **Local Hybrid Embedding 768 chiều** (không cần API key phụ, không dính rate limit 429), kèm adapter Gemini / OpenAI-compatible và `MockLLMClient` để test offline.
-- **Database & Retrieval:** PostgreSQL + `pgvector` + `tsvector` FTS (kèm `SQLite FTS5` fallback cho unit test).
-- **Parsing & Export:** `pymupdf`, `python-docx`, `fpdf2` (thuần Python, không cần cài GTK/Cairo trên Windows).
+- **Backend:** Python 3.11+, FastAPI, Pydantic v2 (`extra="forbid"`), `psycopg`, `pymupdf`, `python-docx`, `fpdf2`
+- **Frontend:** React + TypeScript + Vite + Tailwind CSS, `lucide-react`, Google Fonts (`Be Vietnam Pro` & `JetBrains Mono`)
+- **LLM & Embedding:** **DeepSeek API** (`deepseek-chat` cho Pipeline/Refine/Translate, `deepseek-reasoner` cho LLM-as-a-Judge) + **Local Hybrid Embedding 768 chiều** (không cần API key embedding phụ), hỗ trợ fallback Gemini / OpenAI và `MockLLMClient` offline.
+- **Database & Retrieval:** PostgreSQL + `pgvector` + `tsvector` FTS (kèm `SQLite FTS5` fallback cho test/chạy không cần Docker).
 
 ---
 
@@ -77,58 +82,47 @@ Hệ thống **Dual-Index RAG Resume Tailor & Cover Letter Generator** giúp t�
 
 ```text
 rag-resume-cover-letter-tailor/
-├── app/                             # Backend (FastAPI + RAG pipeline)
+├── app/                             # Backend (FastAPI + RAG + Auth + Judge)
 │   ├── main.py                      # FastAPI entrypoint, CORS, lifespan, /health
 │   ├── config.py                    # Cấu hình Pydantic Settings đọc từ .env
+│   ├── auth/                        # JWT (HS256), scrypt password hash, get_current_user, require_admin
 │   ├── api/
-│   │   ├── deps.py                  # Dependency container (LLM, Embedder, Store, Retriever)
-│   │   ├── routes_ingest.py         # POST /ingest/cv, /ingest/cv/text, /ingest/jd
-│   │   ├── routes_tailor.py         # GET /sessions/{id}, POST /analyze, /draft, /verify
-│   │   └── routes_export.py         # PATCH /sessions/{id}/decisions, POST /export/{md|docx|pdf}
-│   ├── schemas/
-│   │   ├── facts.py                 # CvFact, JdReq
-│   │   ├── tailoring.py             # CoverageItem, DiffItem, CoverLetterBlock
-│   │   └── verification.py          # VerificationIssue, VerificationReport, SessionState
-│   ├── llm/
-│   │   ├── base.py                  # Interface LLMClient & EmbeddingClient
-│   │   ├── providers.py             # Gemini & OpenAI-compatible adapters (kèm retry/backoff)
-│   │   └── mock_client.py           # MockLLMClient & MockEmbeddingClient chạy offline
-│   ├── ingestion/
-│   │   ├── file_parser.py           # Đọc PDF / DOCX / Markdown / TXT
-│   │   ├── cv_extractor.py          # Tách CV -> atomic CvFact
-│   │   └── jd_extractor.py          # Tách JD -> structured JdReq
-│   ├── retrieval/
-│   │   ├── base.py                  # Interface DualIndexStore
-│   │   ├── pgvector_store.py        # PostgreSQL + pgvector + tsvector FTS
-│   │   ├── sqlite_store.py          # SQLite FTS5 + Vector fallback
-│   │   └── hybrid_retriever.py      # HybridRetriever (RRF)
-│   ├── pipeline/
-│   │   ├── coverage.py              # Coverage Classifier (matched | adjacent | missing)
-│   │   ├── drafter.py               # Citation-Backed Drafter (hard isolation)
-│   │   └── verifier.py              # Post-Generation Verifier 2 tầng
-│   ├── export/
-│   │   ├── markdown_exporter.py     # Lắp ráp bản đã Accept + Export Gate + xuất .md
-│   │   ├── docx_exporter.py         # Xuất .docx (python-docx)
-│   │   └── pdf_exporter.py          # Xuất .pdf Unicode (fpdf2)
-│   └── utils/
-│       └── text.py                  # Chuẩn hóa tech alias, trích xuất metrics/years/entities
-├── frontend/                        # Frontend (Vite + React + TypeScript + Tailwind CSS, tiếng Việt)
+│   │   ├── deps.py                  # AppContainer (LLM, Judge, Embedder, Store, Usage Sink)
+│   │   ├── routes_auth.py           # /api/auth/* (Register, Login, Google OAuth, Me, Logout)
+│   │   ├── routes_admin.py          # /api/admin/* (Overview, Users, Sessions, Usage Analytics)
+│   │   ├── routes_ingest.py         # /ingest/cv, /ingest/cv/text, /ingest/jd, /ingest/jd/file
+│   │   ├── routes_tailor.py         # /sessions, /analyze, /draft, /verify
+│   │   ├── routes_judge.py          # /api/judge, /api/refine-from-judge, /revert, /translate
+│   │   └── routes_export.py         # /decisions, /assembled, /language, /translate, /export/{md|docx|pdf}
+│   ├── schemas/                     # facts, tailoring, verification, judge, auth
+│   ├── llm/                         # providers (DeepSeek/OpenAI/Gemini/Local), mock_client, usage_tracker
+│   ├── ingestion/                   # file_parser, input_guardrails (4 lớp), cv_extractor, jd_extractor, style_extractor
+│   ├── retrieval/                   # pgvector_store, sqlite_store, hybrid_retriever (RRF), analytics
+│   ├── pipeline/                    # coverage, drafter, verifier, judge, refiner, translator
+│   ├── export/                      # assembler, markdown_exporter, docx_exporter, pdf_exporter
+│   └── utils/text.py                # Chuẩn hóa tech alias, trích xuất metrics/years/entities
+├── frontend/                        # Frontend (React + TypeScript + Vite + Tailwind CSS)
 │   ├── src/
-│   │   ├── components/              # TopBar, Tutorial 4 bước, EmptyState, Skeleton, 3 cột (JD | CV Diff | Cover & Verify)
-│   │   ├── lib/                     # FastAPI client
-│   │   └── types/                   # TypeScript types khớp Pydantic schemas
+│   │   ├── App.tsx                  # Routing (/login, /register, /, /admin) & Focused Workspace
+│   │   ├── components/
+│   │   │   ├── auth/                # AuthPage (/login, /register, Google Login)
+│   │   │   ├── admin/               # AdminDashboard (4 tab + biểu đồ API Usage & Chi phí)
+│   │   │   ├── jd/                  # Tab 1: Phân tích JD & Câu hỏi Skill Gap
+│   │   │   ├── diff/                # Tab 2: Sửa CV Diff & phím tắt J/K/A/R
+│   │   │   ├── cover-letter/        # Tab 3: Cover Letter & Verifier
+│   │   │   ├── export/              # Modal Kiểm định AI, Sửa tay, Rollback, Auto/EN/VI, Xuất PDF/DOCX
+│   │   │   ├── layout/              # TopBar, EmptyState (upload CV/JD + Guardrails), EvidenceSidebar, TutorialModal
+│   │   │   └── ui/                  # Button, Badge (chuẩn Linear / Vercel)
+│   │   ├── lib/                     # api.ts, guardrails.ts, utils.ts
+│   │   └── types/api.ts             # TypeScript interfaces khớp backend
 │   └── package.json
-├── ui/                              # Prototype Streamlit (tùy chọn)
-│   └── streamlit_app.py
-├── eval/                            # Bộ đánh giá chống ảo giác (chi tiết xem EVAL.md)
-│   ├── fixtures/sample_cv.md
-│   ├── cases/trap_jds.json
-│   └── run_eval.py
-├── tests/
-│   └── test_pipeline.py
-├── docker-compose.yml               # Khởi chạy nhanh PostgreSQL + pgvector (pg16)
-├── EVAL.md                          # Hướng dẫn kiểm thử & kết quả eval
-├── pytest.ini
+├── eval/                            # Offline Evaluation Suite (chi tiết xem EVAL.md)
+│   ├── datasets/                    # valid_pairs.json (6 cặp), guardrail_cases.json (12 ca), scanned_mock.pdf
+│   ├── reports/                     # latest_report.md, latest_report.json
+│   └── run_eval.py                  # CLI: --mode guardrails-only | --mode full --limit N
+├── tests/test_pipeline.py           # 11 bài test pytest (Pipeline, Judge, Rollback, Auth/403, Guardrails, Cache)
+├── docker-compose.yml               # Khởi chạy PostgreSQL + pgvector (pg16)
+├── EVAL.md                          # Hướng dẫn kiểm thử & bảng kết quả đánh giá
 ├── requirements.txt
 ├── .env.example
 └── README.md
@@ -136,9 +130,22 @@ rag-resume-cover-letter-tailor/
 
 ---
 
+## Kiểm thử & Đánh giá (Tóm tắt)
+
+Xem hướng dẫn chạy chi tiết và báo cáo đầy đủ tại [EVAL.md](EVAL.md) và [eval/reports/latest_report.md](eval/reports/latest_report.md):
+
+| Bộ kiểm thử | Kết quả |
+|---|---|
+| **Unit & Integration (`pytest -v`)** | **11/11 passed** (RAG, Verifier, Export Gate, Judge, Rollback, Auth/403/Admin, Guardrails, EN/VI Cache) |
+| **Guardrail Attack Block Rate (0 token)** | **`100.0%`** (`9/9` ca Injection, Swap, Rác, PDF scan bị chặn đúng mã lỗi) |
+| **Guardrail False Positive Rate (0 token)** | **`0.0%`** (`0/4` ca hợp lệ biên bị chặn nhầm) |
+| **Faithfulness & Grounding (`eval/run_eval.py`)** | Citation Validity **`100.0%`** · Numeric Preservation **`100.0%`** · Missing Trap Rejection **`100.0%`** (`18/18`) |
+
+---
+
 ## Hướng dẫn cài đặt & chạy
 
-### 1. Thiết lập môi trường ảo `.venv` *(chỉ cần làm 1 lần đầu; nếu máy bạn đã có sẵn `.venv` và đã cài đủ thư viện thì bỏ qua bước này)*
+### 1. Thiết lập môi trường ảo `.venv` *(bỏ qua nếu máy đã có sẵn `.venv` và đã cài đủ thư viện)*
 ```powershell
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1        # Windows PowerShell
@@ -148,12 +155,13 @@ pip install -r requirements.txt
 ```
 
 ### 2. Khởi chạy PostgreSQL (`pgvector`)
-- **Cách A — Chưa có container Postgres:** Dùng file `docker-compose.yml` đi kèm:
+- **Cách A — Chưa có container Postgres:**
   ```powershell
   docker compose up -d
   ```
-- **Cách B — Đã có container `pgvector/pgvector:pg16` sẵn:** Tạo database riêng `cv_tailor`:
+- **Cách B — Đã có container `pgvector/pgvector:pg16` sẵn:**
   ```powershell
+  docker start <ten_container>
   docker exec -it <ten_container> psql -U <user> -d postgres -c "CREATE DATABASE cv_tailor;"
   ```
 
@@ -169,19 +177,30 @@ EMBEDDING_PROVIDER=local
 EMBEDDING_MODEL=local-hybrid-768
 EMBEDDING_DIM=768
 
+JUDGE_PROVIDER=auto
+JUDGE_MODEL=deepseek-reasoner
+
 USE_MOCK_LLM=false
 
 STORAGE_BACKEND=pgvector
 DATABASE_URL=postgresql://postgres:postgres@localhost:5432/cv_tailor
+FRONTEND_URL=http://localhost:5173
+
+# Authentication & Admin
+JWT_SECRET_KEY=change_this_to_a_long_random_secret
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+GOOGLE_REDIRECT_URI=http://localhost:5173/api/auth/google/callback
+ADMIN_EMAILS=your_admin_email@gmail.com
 ```
-*(Mẹo: Đặt `STORAGE_BACKEND=sqlite` nếu muốn chạy thử nhanh không cần bật Docker; đặt `USE_MOCK_LLM=true` nếu muốn test offline không tốn quota API.)*
+*(Mẹo: Đặt `STORAGE_BACKEND=sqlite` nếu muốn chạy nhanh không cần bật Docker. Tài khoản đăng ký/đăng nhập bằng email nằm trong `ADMIN_EMAILS` sẽ tự động có quyền `admin` và mở được trang `/admin`.)*
 
 ### 4. Khởi động Backend & Frontend
 Mở **2 terminal** chạy song song:
 
 - **Terminal 1 — Backend (FastAPI, cổng `8001`):**
   ```powershell
-  # Chưa kích hoạt .venv (gọi trực tiếp từ .venv)
+  # Chưa kích hoạt .venv
   .\.venv\Scripts\uvicorn.exe app.main:app --reload --port 8001
 
   # Hoặc nếu đã kích hoạt .venv (terminal hiện (.venv))
@@ -196,7 +215,8 @@ Mở **2 terminal** chạy song song:
   ```
 
 Sau khi cả 2 chạy xong:
-- **Frontend (sử dụng app):** `http://localhost:5173` *(có sẵn thanh **Quy trình sử dụng nhanh 4 bước** và nút **Hướng dẫn** tương tác trên góc phải)*
+- **Frontend (sử dụng app):** `http://localhost:5173`
+- **Trang quản trị Admin:** `http://localhost:5173/admin` *(yêu cầu tài khoản có `role = admin`)*
 - **Backend Healthcheck:** `http://127.0.0.1:8001/health`
 - **Backend Swagger API Docs:** `http://127.0.0.1:8001/docs`
 

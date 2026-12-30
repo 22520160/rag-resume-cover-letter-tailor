@@ -38,12 +38,12 @@ export function EvidenceInspectorCard({
 }: EvidenceInspectorCardProps) {
   if (!inspected) {
     return (
-      <div className="rounded-lg border border-dashed border-zinc-200 bg-white/60 p-5 text-center dark:border-zinc-800 dark:bg-zinc-900/50">
+      <div className="rounded-xl border border-dashed border-zinc-200 bg-white/70 p-5 text-center dark:border-zinc-800 dark:bg-zinc-900/50">
         <p className="text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
           Di chuột hoặc bấm vào mã nguồn{" "}
           <span className="font-mono text-zinc-700 dark:text-zinc-300">F00x</span> /{" "}
           <span className="font-mono text-zinc-700 dark:text-zinc-300">R00x</span> ở chân
-          mỗi thẻ để đối chiếu nguyên văn câu gốc tại đây.
+          mỗi mục để đối chiếu nguyên văn câu gốc tại đây.
         </p>
       </div>
     );
@@ -52,24 +52,24 @@ export function EvidenceInspectorCard({
   if (inspected.kind === "fact") {
     const fact = factsById[inspected.id];
     return (
-      <div className="rounded-lg border border-indigo-200/90 bg-white p-5 dark:border-indigo-900/70 dark:bg-zinc-900">
+      <div className="rounded-xl border border-zinc-300 bg-white p-5 dark:border-zinc-700 dark:bg-zinc-900">
         <div className="mb-3 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <FileText className="h-4 w-4 text-indigo-600 dark:text-indigo-400" strokeWidth={1.6} />
-            <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+            <FileText className="h-4 w-4 text-zinc-700 dark:text-zinc-300" strokeWidth={1.75} />
+            <span className="text-xs font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
               Nguyên văn CV gốc
             </span>
-            <span className="font-mono text-xs text-indigo-600 dark:text-indigo-400">
+            <span className="font-mono text-xs text-zinc-400">
               {inspected.id}
             </span>
           </div>
           <button
             type="button"
             onClick={onClear}
-            className="rounded p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+            className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
             aria-label="Đóng bảng đối chiếu"
           >
-            <X className="h-3.5 w-3.5" />
+            <X className="h-4 w-4" strokeWidth={1.75} />
           </button>
         </div>
 
@@ -88,12 +88,12 @@ export function EvidenceInspectorCard({
               {fact.period && (
                 <>
                   <span>·</span>
-                  <span className="font-mono text-[11px]">{fact.period}</span>
+                  <span className="font-mono text-xs text-zinc-400">{fact.period}</span>
                 </>
               )}
             </div>
 
-            <p className="rounded-md bg-slate-50 p-3.5 text-[14.5px] leading-[1.65] text-zinc-800 dark:bg-zinc-950 dark:text-zinc-200">
+            <p className="rounded-lg border border-zinc-200/70 bg-[#FAFAFA] p-3.5 text-sm leading-relaxed text-zinc-800 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-200">
               {fact.content}
             </p>
 
@@ -123,24 +123,24 @@ export function EvidenceInspectorCard({
 
   const req = reqsById[inspected.id];
   return (
-    <div className="rounded-lg border border-indigo-200/90 bg-white p-5 dark:border-indigo-900/70 dark:bg-zinc-900">
+    <div className="rounded-xl border border-zinc-300 bg-white p-5 dark:border-zinc-700 dark:bg-zinc-900">
       <div className="mb-3 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <Target className="h-4 w-4 text-indigo-600 dark:text-indigo-400" strokeWidth={1.6} />
-          <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+          <Target className="h-4 w-4 text-zinc-700 dark:text-zinc-300" strokeWidth={1.75} />
+          <span className="text-xs font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
             Yêu cầu từ JD
           </span>
-          <span className="font-mono text-xs text-indigo-600 dark:text-indigo-400">
+          <span className="font-mono text-xs text-zinc-400">
             {inspected.id}
           </span>
         </div>
         <button
           type="button"
           onClick={onClear}
-          className="rounded p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+          className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
           aria-label="Đóng bảng đối chiếu"
         >
-          <X className="h-3.5 w-3.5" />
+          <X className="h-4 w-4" strokeWidth={1.75} />
         </button>
       </div>
 
@@ -149,7 +149,7 @@ export function EvidenceInspectorCard({
           <div className="text-xs text-zinc-500 dark:text-zinc-400">
             {REQ_TYPE_VI[req.type] ?? req.type}
           </div>
-          <p className="rounded-md bg-slate-50 p-3.5 text-[14.5px] leading-[1.65] text-zinc-800 dark:bg-zinc-950 dark:text-zinc-200">
+          <p className="rounded-lg border border-zinc-200/70 bg-[#FAFAFA] p-3.5 text-sm leading-relaxed text-zinc-800 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-200">
             {req.content}
           </p>
           {req.keywords.length > 0 && (

@@ -100,12 +100,12 @@ export function TopBar({
   }, [infoOpen, historyOpen, userMenuOpen]);
 
   return (
-    <header className="sticky top-0 z-30 border-b border-zinc-200/80 bg-white/95 backdrop-blur-sm dark:border-zinc-800 dark:bg-zinc-900/95">
+    <header className="sticky top-0 z-30 border-b border-zinc-200/70 bg-white/80 backdrop-blur-sm dark:border-zinc-800 dark:bg-zinc-900/80">
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between px-4 sm:px-6">
         {/* Trái: Logo + thông số kỹ thuật ẩn trong icon (i) */}
         <div className="flex min-w-0 items-center gap-2.5">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-7 w-7 items-center justify-center rounded-md bg-indigo-600 font-mono text-xs font-semibold text-white">
+            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-zinc-900 font-mono text-xs font-semibold text-white dark:bg-zinc-100 dark:text-zinc-900">
               G
             </div>
             <span className="text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
@@ -120,13 +120,13 @@ export function TopBar({
                 onClick={() => setInfoOpen((v) => !v)}
                 aria-label="Thông tin kỹ thuật phiên"
                 title="Thông tin phiên & cấu hình hệ thống"
-                className="flex h-6 w-6 items-center justify-center rounded-md text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                className="flex h-7 w-7 items-center justify-center rounded-lg text-zinc-400 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
               >
-                <Info className="h-3.5 w-3.5" strokeWidth={1.6} />
+                <Info className="h-4 w-4" strokeWidth={1.75} />
               </button>
 
               {infoOpen && (
-                <div className="absolute left-0 top-full z-40 mt-2 w-64 rounded-lg border border-zinc-200 bg-white p-3.5 text-xs shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+                <div className="absolute left-0 top-full z-40 mt-2 w-64 rounded-xl border border-zinc-200/80 bg-white p-4 text-xs shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
                   <div className="mb-2 font-semibold text-zinc-900 dark:text-zinc-100">
                     Thông tin hệ thống
                   </div>
@@ -184,16 +184,16 @@ export function TopBar({
               size="sm"
               onClick={() => setHistoryOpen((v) => !v)}
             >
-              <History className="h-3.5 w-3.5" strokeWidth={1.6} />
+              <History className="h-4 w-4" strokeWidth={1.75} />
               <span className="hidden md:inline">
                 Lịch sử{history.length > 0 ? ` (${history.length})` : ""}
               </span>
             </Button>
 
             {historyOpen && (
-              <div className="absolute right-0 top-full z-40 mt-2 w-80 rounded-lg border border-zinc-200 bg-white p-2 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
-                <div className="flex items-center justify-between px-2.5 py-1.5">
-                  <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+              <div className="absolute right-0 top-full z-40 mt-2 w-80 rounded-xl border border-zinc-200/80 bg-white p-2 shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
+                <div className="flex items-center justify-between px-2.5 py-2">
+                  <span className="text-xs font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
                     Lịch sử của bạn
                   </span>
                   <span className="font-mono text-[11px] text-zinc-400">
@@ -206,17 +206,17 @@ export function TopBar({
                     Chưa có phiên nào được lưu.
                   </p>
                 ) : (
-                  <div className="max-h-80 space-y-1 overflow-y-auto">
+                  <div className="max-h-80 divide-y divide-zinc-100 overflow-y-auto dark:divide-zinc-800/80">
                     {history.map((item) => {
                       const isCurrent = session?.session_id === item.session_id;
                       return (
                         <div
                           key={item.session_id}
                           className={cn(
-                            "group flex items-start justify-between gap-2 rounded-md px-2.5 py-2 transition-colors",
+                            "group flex items-start justify-between gap-2 px-2.5 py-2.5 transition-colors first:rounded-t-lg last:rounded-b-lg",
                             isCurrent
-                              ? "bg-indigo-50/80 dark:bg-indigo-950/50"
-                              : "hover:bg-zinc-50 dark:hover:bg-zinc-800/70"
+                              ? "bg-zinc-100/90 dark:bg-zinc-800/80"
+                              : "hover:bg-zinc-50 dark:hover:bg-zinc-800/50"
                           )}
                         >
                           <button
@@ -264,20 +264,20 @@ export function TopBar({
           </div>
 
           <Button variant="ghost" size="sm" onClick={onOpenTutorial}>
-            <BookOpen className="h-3.5 w-3.5" strokeWidth={1.6} />
+            <BookOpen className="h-4 w-4" strokeWidth={1.75} />
             <span className="hidden lg:inline">Hướng dẫn</span>
           </Button>
 
           {session && (
             <Button variant="secondary" size="sm" onClick={onOpenNewInput}>
-              <FilePlus2 className="h-3.5 w-3.5" strokeWidth={1.6} />
+              <FilePlus2 className="h-4 w-4" strokeWidth={1.75} />
               <span className="hidden sm:inline">Nhập CV/JD mới</span>
             </Button>
           )}
 
           {session && (
             <Button variant="primary" size="sm" onClick={onOpenExportModal}>
-              <Download className="h-3.5 w-3.5" strokeWidth={1.6} />
+              <Download className="h-4 w-4" strokeWidth={1.75} />
               <span>Chấm điểm &amp; Xuất</span>
             </Button>
           )}
@@ -290,9 +290,9 @@ export function TopBar({
             className="w-8 px-0"
           >
             {darkMode ? (
-              <Sun className="h-4 w-4" strokeWidth={1.6} />
+              <Sun className="h-4 w-4" strokeWidth={1.75} />
             ) : (
-              <Moon className="h-4 w-4" strokeWidth={1.6} />
+              <Moon className="h-4 w-4" strokeWidth={1.75} />
             )}
           </Button>
 
@@ -301,33 +301,33 @@ export function TopBar({
             <button
               type="button"
               onClick={() => setUserMenuOpen((v) => !v)}
-              className="flex items-center gap-2 rounded-md border border-zinc-200 bg-white py-1 pl-1.5 pr-2 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
+              className="flex h-8 items-center gap-2 rounded-lg border border-zinc-200/80 bg-white pl-1.5 pr-2 text-xs font-medium text-zinc-700 transition-colors hover:border-zinc-300 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-200 dark:hover:bg-zinc-800"
             >
               {currentUser.avatar_url ? (
                 <img
                   src={currentUser.avatar_url}
                   alt={currentUser.name}
-                  className="h-6 w-6 rounded-full object-cover"
+                  className="h-5 w-5 rounded-full object-cover"
                 />
               ) : (
-                <div className="flex h-6 w-6 items-center justify-center rounded-full bg-indigo-100 font-mono text-[10px] font-semibold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
+                <div className="flex h-5 w-5 items-center justify-center rounded-full bg-zinc-900 font-mono text-[10px] font-semibold text-white dark:bg-zinc-100 dark:text-zinc-900">
                   {getInitials(currentUser.name)}
                 </div>
               )}
               <span className="hidden max-w-[110px] truncate sm:inline">
                 {currentUser.name}
               </span>
-              <ChevronDown className="h-3 w-3 text-zinc-400" />
+              <ChevronDown className="h-3.5 w-3.5 text-zinc-400" strokeWidth={1.75} />
             </button>
 
             {userMenuOpen && (
-              <div className="absolute right-0 top-full z-40 mt-2 w-60 rounded-lg border border-zinc-200 bg-white p-1.5 shadow-sm dark:border-zinc-800 dark:bg-zinc-900">
+              <div className="absolute right-0 top-full z-40 mt-2 w-60 rounded-xl border border-zinc-200/80 bg-white p-1.5 shadow-xs dark:border-zinc-800 dark:bg-zinc-900">
                 <div className="border-b border-zinc-100 px-2.5 py-2 dark:border-zinc-800">
                   <div className="flex items-center justify-between gap-2">
                     <span className="truncate text-xs font-semibold text-zinc-900 dark:text-zinc-100">
                       {currentUser.name}
                     </span>
-                    <Badge tone={currentUser.role === "admin" ? "accent" : "neutral"} mono>
+                    <Badge tone="neutral" mono>
                       {currentUser.role}
                     </Badge>
                   </div>
@@ -344,9 +344,9 @@ export function TopBar({
                         setUserMenuOpen(false);
                         onGoAdmin();
                       }}
-                      className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-xs font-medium text-indigo-700 transition-colors hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-indigo-950/50"
+                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
                     >
-                      <Shield className="h-3.5 w-3.5" />
+                      <Shield className="h-4 w-4 text-zinc-500" strokeWidth={1.75} />
                       Quản trị (Admin)
                     </button>
                   )}
@@ -357,9 +357,9 @@ export function TopBar({
                       setUserMenuOpen(false);
                       onLogout();
                     }}
-                    className="flex w-full items-center gap-2 rounded-md px-2.5 py-2 text-left text-xs font-medium text-rose-600 transition-colors hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40"
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium text-rose-600 transition-colors hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/40"
                   >
-                    <LogOut className="h-3.5 w-3.5" />
+                    <LogOut className="h-4 w-4" strokeWidth={1.75} />
                     Đăng xuất
                   </button>
                 </div>

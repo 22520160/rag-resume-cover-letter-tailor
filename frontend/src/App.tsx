@@ -573,7 +573,7 @@ export function App() {
 
   if (authLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-zinc-500 dark:bg-zinc-950 dark:text-zinc-400">
+      <div className="flex min-h-screen items-center justify-center bg-[#FAFAFA] text-sm text-zinc-500 dark:bg-zinc-950 dark:text-zinc-400">
         Đang kiểm tra phiên đăng nhập...
       </div>
     );
@@ -610,7 +610,7 @@ export function App() {
       .length ?? 0;
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50 text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
+    <div className="flex min-h-screen flex-col bg-[#FAFAFA] text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
       <TopBar
         currentUser={currentUser}
         session={session}
@@ -686,7 +686,7 @@ export function App() {
         <>
           <nav
             aria-label="Các bước làm việc"
-            className="sticky top-14 z-20 border-b border-zinc-200/80 bg-white/95 backdrop-blur-sm dark:border-zinc-800 dark:bg-zinc-900/95"
+            className="sticky top-14 z-20 border-b border-zinc-200/70 bg-white/80 backdrop-blur-sm dark:border-zinc-800 dark:bg-zinc-900/80"
           >
             <div className="mx-auto flex max-w-6xl items-center gap-1 overflow-x-auto px-4 sm:px-6">
               {(
@@ -724,9 +724,9 @@ export function App() {
                       setInspected(null);
                     }}
                     className={cn(
-                      "group relative flex shrink-0 items-center gap-2.5 border-b-2 px-4 py-3.5 text-sm font-medium transition-colors",
+                      "group relative flex shrink-0 items-center gap-2.5 border-b-2 px-4 py-3 text-sm font-medium transition-colors",
                       isActive
-                        ? "border-indigo-600 text-zinc-900 dark:border-indigo-400 dark:text-zinc-100"
+                        ? "border-zinc-900 text-zinc-900 dark:border-zinc-100 dark:text-zinc-100"
                         : "border-transparent text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
                     )}
                   >
@@ -734,26 +734,26 @@ export function App() {
                       className={cn(
                         "font-mono text-xs",
                         isActive
-                          ? "text-indigo-600 dark:text-indigo-400"
+                          ? "font-semibold text-zinc-900 dark:text-zinc-100"
                           : "text-zinc-400 dark:text-zinc-600"
                       )}
                     >
                       {tab.step}
                     </span>
-                    <span>{tab.title}</span>
+                    <span className="tracking-tight">{tab.title}</span>
                     <span
                       className={cn(
-                        "rounded-md px-2 py-0.5 font-mono text-[11px]",
+                        "rounded-md border px-2 py-0.5 font-mono text-[11px]",
                         isActive
-                          ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300"
-                          : "bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400"
+                          ? "border-zinc-200/80 bg-zinc-100 text-zinc-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
+                          : "border-transparent bg-zinc-100/70 text-zinc-500 dark:bg-zinc-800/60 dark:text-zinc-400"
                       )}
                     >
                       {tab.meta}
                     </span>
                     {"hasAlert" in tab && tab.hasAlert && (
                       <span
-                        className="h-2 w-2 rounded-full bg-rose-500"
+                        className="h-1.5 w-1.5 rounded-full bg-rose-500"
                         title="Bộ kiểm chứng phát hiện lỗi cần xử lý"
                       />
                     )}
@@ -763,7 +763,7 @@ export function App() {
             </div>
           </nav>
 
-          <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
+          <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-9 sm:px-6">
             {activeTab === "jd" && (
               <JdRequirementsColumn
                 jdReqs={session.jd_reqs}

@@ -162,43 +162,43 @@ export function TutorialModal({ open, onClose }: TutorialModalProps) {
         role="dialog"
         aria-modal="true"
         aria-label="Hướng dẫn sử dụng từng bước"
-        className="w-full max-w-xl rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900"
+        className="w-full max-w-xl overflow-hidden rounded-xl border border-zinc-200/80 bg-white dark:border-zinc-800 dark:bg-zinc-900"
       >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-zinc-200 px-5 py-3.5 dark:border-zinc-800">
+        <div className="flex items-center justify-between border-b border-zinc-200/80 px-5 py-3.5 dark:border-zinc-800">
           <div className="flex items-center gap-2">
-            <BookOpen className="h-4 w-4 text-indigo-600 dark:text-indigo-400" strokeWidth={1.6} />
-            <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+            <BookOpen className="h-4 w-4 text-zinc-700 dark:text-zinc-300" strokeWidth={1.75} />
+            <h2 className="text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
               Hướng dẫn sử dụng từng bước
             </h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-md p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+            className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
             aria-label="Đóng hướng dẫn"
           >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" strokeWidth={1.75} />
           </button>
         </div>
 
         {/* Stepper Pills */}
-        <div className="grid grid-cols-4 gap-1.5 border-b border-zinc-200 bg-slate-50/70 px-5 py-2.5 dark:border-zinc-800 dark:bg-zinc-950/60">
+        <div className="grid grid-cols-4 gap-1.5 border-b border-zinc-200/80 bg-[#FAFAFA] px-5 py-2.5 dark:border-zinc-800 dark:bg-zinc-950/60">
           {STEPS.map((s, idx) => (
             <button
               key={s.step}
               type="button"
               onClick={() => setStepIdx(idx)}
               className={cn(
-                "flex items-center justify-center gap-1.5 rounded-md border px-2 py-1.5 font-mono text-[11px] font-medium transition-colors",
+                "flex items-center justify-center gap-1.5 rounded-lg border px-2 py-1.5 font-mono text-[11px] font-medium transition-colors",
                 idx === stepIdx
-                  ? "border-indigo-500 bg-indigo-50 text-indigo-700 dark:border-indigo-500 dark:bg-indigo-950/60 dark:text-indigo-200"
+                  ? "border-zinc-900 bg-zinc-900 text-white dark:border-zinc-100 dark:bg-zinc-100 dark:text-zinc-900"
                   : idx < stepIdx
-                    ? "border-emerald-200 bg-emerald-50/60 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300"
-                    : "border-zinc-200 bg-white text-zinc-500 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400"
+                    ? "border-emerald-200/70 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-300"
+                    : "border-zinc-200/80 bg-white text-zinc-500 hover:bg-zinc-50 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400"
               )}
             >
-              {idx < stepIdx ? <Check className="h-3 w-3" /> : <span>0{s.step}</span>}
+              {idx < stepIdx ? <Check className="h-3 w-3" strokeWidth={1.75} /> : <span>0{s.step}</span>}
               <span className="hidden sm:inline">Bước {s.step}</span>
             </button>
           ))}
@@ -207,17 +207,17 @@ export function TutorialModal({ open, onClose }: TutorialModalProps) {
         {/* Body */}
         <div className="space-y-4 px-5 py-5">
           <div className="flex items-start gap-3">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-indigo-200 bg-indigo-50 text-indigo-700 dark:border-indigo-800/60 dark:bg-indigo-950/50 dark:text-indigo-300">
-              <Icon className="h-4 w-4" strokeWidth={1.6} />
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-zinc-200/80 bg-zinc-50 text-zinc-700 dark:border-zinc-800 dark:bg-zinc-800 dark:text-zinc-200">
+              <Icon className="h-4 w-4" strokeWidth={1.75} />
             </div>
             <div>
-              <div className="font-mono text-[11px] font-medium text-indigo-600 dark:text-indigo-400">
+              <div className="font-mono text-xs font-medium text-zinc-400">
                 BƯỚC {current.step} / {STEPS.length}
               </div>
               <h3 className="text-base font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
                 {current.title}
               </h3>
-              <p className="mt-1 text-xs leading-relaxed text-zinc-600 dark:text-zinc-400">
+              <p className="mt-1 text-sm leading-relaxed text-zinc-500 dark:text-zinc-400">
                 {current.summary}
               </p>
             </div>
@@ -226,7 +226,7 @@ export function TutorialModal({ open, onClose }: TutorialModalProps) {
           <ul className="space-y-2 text-[13px] leading-relaxed text-zinc-700 dark:text-zinc-300">
             {current.bullets.map((b, i) => (
               <li key={i} className="flex items-start gap-2">
-                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-500" />
+                <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-zinc-400" />
                 <span>{b}</span>
               </li>
             ))}

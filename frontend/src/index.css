@@ -4,31 +4,31 @@
 
 @layer base {
   :root {
-    --surface-canvas: 248 250 252;
+    --surface-canvas: 250 250 250;
     --surface-panel: 255 255 255;
     --border-hairline: 228 228 231;
-    --accent-primary: 79 70 229;
+    --accent-primary: 24 24 27;
   }
 
   .dark {
     --surface-canvas: 9 9 11;
     --surface-panel: 17 17 19;
     --border-hairline: 39 39 42;
-    --accent-primary: 99 102 241;
+    --accent-primary: 244 244 245;
   }
 
   * {
-    @apply border-zinc-200 dark:border-zinc-800;
+    @apply border-zinc-200/80 dark:border-zinc-800;
   }
 
   html,
   body,
   #root {
     height: 100%;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
 }
 
-/* Precision thin scrollbars for 3-column independent scrolling */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -39,7 +39,7 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  @apply rounded-full bg-zinc-300/80 dark:bg-zinc-700/80;
+  @apply rounded-full bg-zinc-300/75 dark:bg-zinc-700/80;
 }
 
 ::-webkit-scrollbar-thumb:hover {

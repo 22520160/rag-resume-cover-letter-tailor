@@ -102,10 +102,10 @@ export function CoverLetterColumn({
               key={block.block_id}
               id={`target-${block.block_id}`}
               className={cn(
-                "rounded-lg border bg-white p-6 transition-colors dark:bg-zinc-900",
+                "rounded-xl border bg-white p-5 transition-colors dark:bg-zinc-900",
                 hasError
                   ? "border-rose-300 dark:border-rose-800/80"
-                  : "border-zinc-200/85 hover:border-zinc-300 dark:border-zinc-800 dark:hover:border-zinc-700",
+                  : "border-zinc-200/80 hover:border-zinc-300 dark:border-zinc-800 dark:hover:border-zinc-700",
                 block.user_decision === "rejected" && "opacity-60"
               )}
             >
@@ -180,7 +180,7 @@ export function CoverLetterColumn({
 
               {/* Footer link nguồn nhỏ gọn */}
               {(block.source_fact_ids.length > 0 || block.req_ids.length > 0) && (
-                <div className="mt-4 flex flex-wrap items-center gap-1.5 border-t border-zinc-100 pt-3 font-mono text-[11.5px] text-zinc-400 dark:border-zinc-800/80 dark:text-zinc-500">
+                <div className="mt-4 flex flex-wrap items-center gap-1.5 border-t border-zinc-100 pt-3 font-mono text-xs text-zinc-400 dark:border-zinc-800/80 dark:text-zinc-500">
                   <span className="font-sans">Nguồn:</span>
                   {block.source_fact_ids.map((fid) => (
                     <button
@@ -189,10 +189,10 @@ export function CoverLetterColumn({
                       onMouseEnter={() => onInspect({ kind: "fact", id: fid })}
                       onClick={() => onInspect({ kind: "fact", id: fid })}
                       className={cn(
-                        "underline-offset-2 transition-colors hover:text-indigo-600 hover:underline dark:hover:text-indigo-400",
+                        "underline-offset-2 transition-colors hover:text-zinc-900 hover:underline dark:hover:text-zinc-100",
                         inspected?.kind === "fact" &&
                           inspected.id === fid &&
-                          "font-semibold text-indigo-600 underline dark:text-indigo-400"
+                          "font-semibold text-zinc-900 underline dark:text-zinc-100"
                       )}
                     >
                       {fid}
@@ -205,10 +205,10 @@ export function CoverLetterColumn({
                       onMouseEnter={() => onInspect({ kind: "req", id: rid })}
                       onClick={() => onInspect({ kind: "req", id: rid })}
                       className={cn(
-                        "underline-offset-2 transition-colors hover:text-indigo-600 hover:underline dark:hover:text-indigo-400",
+                        "underline-offset-2 transition-colors hover:text-zinc-900 hover:underline dark:hover:text-zinc-100",
                         inspected?.kind === "req" &&
                           inspected.id === rid &&
-                          "font-semibold text-indigo-600 underline dark:text-indigo-400"
+                          "font-semibold text-zinc-900 underline dark:text-zinc-100"
                       )}
                     >
                       {rid}
@@ -227,10 +227,10 @@ export function CoverLetterColumn({
           {report && (
             <div
               className={cn(
-                "rounded-lg border p-5",
+                "rounded-xl border p-5",
                 report.passed
-                  ? "border-emerald-200/80 bg-emerald-50/50 dark:border-emerald-900/60 dark:bg-emerald-950/25"
-                  : "border-rose-200/90 bg-rose-50/60 dark:border-rose-900/60 dark:bg-rose-950/30"
+                  ? "border-emerald-200/70 bg-emerald-50/45 dark:border-emerald-900/60 dark:bg-emerald-950/25"
+                  : "border-rose-200/80 bg-rose-50/55 dark:border-rose-900/60 dark:bg-rose-950/30"
               )}
             >
               <div className="flex items-center justify-between gap-2">

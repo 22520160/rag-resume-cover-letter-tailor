@@ -121,7 +121,7 @@ function ScoreBar({
             {label}
           </span>
           {sublabel && (
-            <span className="rounded bg-indigo-50 px-1.5 py-0.5 text-[10px] font-medium text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+            <span className="rounded-md border border-zinc-200/70 bg-zinc-100 px-1.5 py-0.5 text-[10px] font-medium text-zinc-600 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
               {sublabel}
             </span>
           )}
@@ -575,16 +575,16 @@ export function ExportJudgeModal({
         role="dialog"
         aria-modal="true"
         aria-label="Kiểm định AI và Xuất file chuẩn ATS"
-        className="flex h-[90vh] w-full max-w-6xl flex-col overflow-hidden rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900"
+        className="flex h-[90vh] w-full max-w-6xl flex-col overflow-hidden rounded-xl border border-zinc-200/80 bg-white dark:border-zinc-800 dark:bg-zinc-900"
       >
         {/* Header Modal */}
-        <div className="flex shrink-0 items-center justify-between border-b border-zinc-200 px-5 py-3.5 dark:border-zinc-800">
+        <div className="flex shrink-0 items-center justify-between border-b border-zinc-200/70 px-5 py-3.5 dark:border-zinc-800">
           <div className="flex flex-wrap items-center gap-3">
-            <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+            <h2 className="text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
               Kiểm định AI &amp; Xuất file chuẩn ATS
             </h2>
             {assembled && (
-              <span className="font-mono text-xs text-zinc-500">
+              <span className="font-mono text-xs text-zinc-400">
                 {assembled.accepted_diffs_count}/{assembled.total_diffs_count} diff CV ·{" "}
                 {assembled.accepted_blocks_count}/{assembled.total_blocks_count} đoạn Cover Letter
               </span>
@@ -594,15 +594,15 @@ export function ExportJudgeModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-md p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-700 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+            className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-900 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
             aria-label="Đóng cửa sổ xuất file"
           >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" strokeWidth={1.75} />
           </button>
         </div>
 
         {error && (
-          <div className="flex shrink-0 items-center justify-between border-b border-rose-200 bg-rose-50 px-5 py-2 text-xs text-rose-700 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-200">
+          <div className="flex shrink-0 items-center justify-between border-b border-rose-200/70 bg-rose-50 px-5 py-2 text-xs text-rose-700 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-200">
             <span>{error}</span>
             <button type="button" onClick={() => setError(null)} className="underline">
               Đóng
@@ -611,16 +611,16 @@ export function ExportJudgeModal({
         )}
 
         {/* 2-Column Body */}
-        <div className="grid min-h-0 flex-1 grid-cols-1 divide-y divide-zinc-200 lg:grid-cols-12 lg:divide-x lg:divide-y-0 dark:divide-zinc-800">
+        <div className="grid min-h-0 flex-1 grid-cols-1 divide-y divide-zinc-200/80 lg:grid-cols-12 lg:divide-x lg:divide-y-0 dark:divide-zinc-800">
           {/* CỘT TRÁI (42%): Báo cáo LLM-as-a-Judge tách riêng CV / Cover Letter */}
-          <div className="flex min-h-0 flex-col bg-slate-50/50 lg:col-span-5 dark:bg-zinc-950/50">
-            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-zinc-200/80 bg-white px-5 py-3 dark:border-zinc-800 dark:bg-zinc-900">
+          <div className="flex min-h-0 flex-col bg-[#FAFAFA] lg:col-span-5 dark:bg-zinc-950/60">
+            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-zinc-200/70 bg-white px-5 py-3 dark:border-zinc-800 dark:bg-zinc-900">
               <div className="flex items-center gap-2">
                 <Sparkles
-                  className="h-4 w-4 text-indigo-600 dark:text-indigo-400"
-                  strokeWidth={1.6}
+                  className="h-4 w-4 text-zinc-700 dark:text-zinc-300"
+                  strokeWidth={1.75}
                 />
-                <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100">
+                <span className="text-xs font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
                   Kiểm định {docLabel}
                 </span>
               </div>
@@ -632,7 +632,7 @@ export function ExportJudgeModal({
                   disabled={isJudgingThis || isRefining || savingManual}
                   onClick={() => handleRunJudge(activeDoc)}
                 >
-                  <RefreshCw className={cn("h-3 w-3", isJudgingThis && "animate-spin")} />
+                  <RefreshCw className={cn("h-3.5 w-3.5", isJudgingThis && "animate-spin")} strokeWidth={1.75} />
                   {isJudgingThis ? "Đang chấm..." : "Chạy lại kiểm định"}
                 </Button>
               )}
@@ -640,16 +640,16 @@ export function ExportJudgeModal({
 
             <div className="flex-1 space-y-4 overflow-y-auto p-5">
               {activeReport && isActiveStale && !isJudgingThis && (
-                <div className="rounded-md border border-amber-200 bg-amber-50/80 px-3 py-2 text-xs text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
+                <div className="rounded-xl border border-amber-200/70 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
                   Nội dung {docLabel} đã thay đổi — bấm <strong>Chạy lại kiểm định</strong>{" "}
                   để cập nhật điểm.
                 </div>
               )}
 
               {isJudgingThis ? (
-                <div className="rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
-                  <div className="mb-2 flex items-center gap-2 text-xs font-medium text-indigo-600 dark:text-indigo-400">
-                    <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+                <div className="rounded-xl border border-zinc-200/80 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
+                  <div className="mb-2 flex items-center gap-2 text-xs font-medium text-zinc-800 dark:text-zinc-200">
+                    <RefreshCw className="h-4 w-4 animate-spin" strokeWidth={1.75} />
                     Đang chấm điểm {docLabel} đối chiếu với CV gốc...
                   </div>
                   <div className="space-y-2.5 pt-2">
@@ -662,12 +662,12 @@ export function ExportJudgeModal({
                   </div>
                 </div>
               ) : !activeReport ? (
-                <div className="rounded-lg border border-dashed border-zinc-300 bg-white p-6 text-center dark:border-zinc-700 dark:bg-zinc-900">
+                <div className="rounded-xl border border-dashed border-zinc-200 bg-white p-6 text-center dark:border-zinc-800 dark:bg-zinc-900">
                   <Sparkles
-                    className="mx-auto mb-2.5 h-6 w-6 text-indigo-500"
-                    strokeWidth={1.5}
+                    className="mx-auto mb-2.5 h-5 w-5 text-zinc-400"
+                    strokeWidth={1.75}
                   />
-                  <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                  <h3 className="text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
                     Chưa có báo cáo kiểm định cho {docLabel}
                   </h3>
                   <p className="mt-1.5 text-xs leading-relaxed text-zinc-500 dark:text-zinc-400">
@@ -682,7 +682,7 @@ export function ExportJudgeModal({
                     onClick={() => handleRunJudge(activeDoc)}
                     className="mt-4"
                   >
-                    <Sparkles className="h-3.5 w-3.5" />
+                    <Sparkles className="h-4 w-4" strokeWidth={1.75} />
                     Chạy kiểm định {docLabel}
                   </Button>
                 </div>
@@ -691,19 +691,19 @@ export function ExportJudgeModal({
                   {/* Tổng điểm + Verdict + Thời gian chấm */}
                   <div
                     className={cn(
-                      "rounded-lg border p-4",
+                      "rounded-xl border p-4",
                       activeReport.verdict === "PASS"
-                        ? "border-emerald-200/80 bg-emerald-50/50 dark:border-emerald-900/60 dark:bg-emerald-950/25"
-                        : "border-rose-200 bg-rose-50/60 dark:border-rose-900/60 dark:bg-rose-950/30"
+                        ? "border-emerald-200/70 bg-emerald-50/45 dark:border-emerald-900/60 dark:bg-emerald-950/25"
+                        : "border-rose-200/70 bg-rose-50/50 dark:border-rose-900/60 dark:bg-rose-950/30"
                     )}
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div>
                         <div className="flex flex-wrap items-center gap-2">
                           {activeReport.verdict === "PASS" ? (
-                            <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                            <ShieldCheck className="h-4 w-4 text-emerald-600 dark:text-emerald-400" strokeWidth={1.75} />
                           ) : (
-                            <ShieldAlert className="h-4 w-4 text-rose-600 dark:text-rose-400" />
+                            <ShieldAlert className="h-4 w-4 text-rose-600 dark:text-rose-400" strokeWidth={1.75} />
                           )}
                           <Badge
                             tone={activeReport.verdict === "PASS" ? "matched" : "missing"}
@@ -715,14 +715,14 @@ export function ExportJudgeModal({
                           {activePrevScore !== null && scoreDelta !== null && (
                             <span
                               className={cn(
-                                "inline-flex items-center gap-1 rounded-md px-2 py-0.5 font-mono text-[11px] font-semibold",
+                                "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[11px] font-medium",
                                 scoreDelta >= 0
-                                  ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300"
-                                  : "bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300"
+                                  ? "border-emerald-200/70 bg-emerald-50 text-emerald-700 dark:border-emerald-800/60 dark:bg-emerald-950/70 dark:text-emerald-300"
+                                  : "border-amber-200/70 bg-amber-50 text-amber-700 dark:border-amber-800/60 dark:bg-amber-950/70 dark:text-amber-300"
                               )}
                             >
                               <span>{activePrevScore.toFixed(1)}</span>
-                              <ArrowRight className="h-3 w-3" />
+                              <ArrowRight className="h-3 w-3" strokeWidth={1.75} />
                               <span>{activeReport.overall_score.toFixed(1)}</span>
                               <span>
                                 ({scoreDelta >= 0 ? "+" : ""}
@@ -731,26 +731,26 @@ export function ExportJudgeModal({
                             </span>
                           )}
                         </div>
-                        <p className="mt-2 text-xs leading-relaxed text-zinc-700 dark:text-zinc-300">
+                        <p className="mt-2 text-xs leading-relaxed text-zinc-600 dark:text-zinc-300">
                           {activeReport.summary}
                         </p>
                       </div>
 
                       <div className="shrink-0 text-right">
-                        <div className="font-mono text-2xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100">
+                        <div className="font-mono text-2xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
                           {activeReport.overall_score.toFixed(1)}
                         </div>
-                        <div className="font-mono text-[10px] text-zinc-500">
+                        <div className="font-mono text-[11px] text-zinc-400">
                           / 10 điểm
                         </div>
                       </div>
                     </div>
 
-                    <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-black/5 pt-2 font-mono text-[10.5px] text-zinc-500 dark:border-white/10">
+                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-black/5 pt-2.5 font-mono text-[11px] text-zinc-400 dark:border-white/10">
                       <span>Judge: {activeReport.model_used || "LLM"}</span>
                       {activeReport.judged_at && (
                         <span className="inline-flex items-center gap-1">
-                          <Clock className="h-3 w-3" />
+                          <Clock className="h-3 w-3" strokeWidth={1.75} />
                           {formatJudgedAt(activeReport.judged_at)}
                         </span>
                       )}
@@ -759,7 +759,7 @@ export function ExportJudgeModal({
 
                   {/* Thanh thông báo Rollback khi điểm mới tụt thấp hơn bản trước khi AI sửa */}
                   {canRollback && snapshotScore !== null && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-300/90 bg-amber-50/90 px-3.5 py-2.5 text-xs text-amber-900 dark:border-amber-800/80 dark:bg-amber-950/45 dark:text-amber-200">
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-200/70 bg-amber-50 px-4 py-2.5 text-xs text-amber-800 dark:border-amber-800/80 dark:bg-amber-950/45 dark:text-amber-200">
                       <span className="font-medium">
                         Điểm kiểm định giảm so với bản trước.
                       </span>
@@ -768,10 +768,10 @@ export function ExportJudgeModal({
                         size="xs"
                         disabled={reverting || isJudgingThis || isRefining}
                         onClick={handleRevertSnapshot}
-                        className="border-amber-300 bg-white text-amber-900 hover:bg-amber-100/70 dark:border-amber-700 dark:bg-zinc-900 dark:text-amber-200 dark:hover:bg-amber-950/70"
                       >
                         <RotateCcw
-                          className={cn("h-3 w-3", reverting && "animate-spin")}
+                          className={cn("h-3.5 w-3.5", reverting && "animate-spin")}
+                          strokeWidth={1.75}
                         />
                         {reverting
                           ? "Đang khôi phục..."
@@ -781,7 +781,7 @@ export function ExportJudgeModal({
                   )}
 
                   {/* 3 thanh điểm thành phần */}
-                  <div className="space-y-3 rounded-lg border border-zinc-200/80 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+                  <div className="space-y-3 rounded-xl border border-zinc-200/80 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
                     <ScoreBar
                       label="Độ trung thực (Groundedness)"
                       sublabel="Quan trọng nhất"
@@ -974,9 +974,10 @@ export function ExportJudgeModal({
                               >
                                 <Wand2
                                   className={cn(
-                                    "h-3 w-3 text-indigo-600 dark:text-indigo-400",
+                                    "h-3.5 w-3.5 text-zinc-700 dark:text-zinc-300",
                                     isFixingThis && "animate-spin"
                                   )}
+                                  strokeWidth={1.75}
                                 />
                                 {isFixingThis ? "Đang sửa..." : "AI sửa mục này"}
                               </Button>
@@ -991,10 +992,11 @@ export function ExportJudgeModal({
             </div>
           </div>
 
-          {/* CỘT PHẢI (58%): Tab CV / Cover Letter + Xem trước / Sửa tay + Tải ngữ cảnh */}
-          <div className="flex min-h-0 flex-col bg-slate-100/70 lg:col-span-7 dark:bg-zinc-950">
-            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-zinc-200/80 bg-white px-5 py-2.5 dark:border-zinc-800 dark:bg-zinc-900">
-              <div className="flex items-center gap-1">
+          {/* CỘT PHẢI (58%): Segmented Controls CV/CL + EN/VI + Xem trước/Sửa tay */}
+          <div className="flex min-h-0 flex-col bg-zinc-100/60 lg:col-span-7 dark:bg-zinc-950">
+            <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5 border-b border-zinc-200/70 bg-white px-5 py-2.5 dark:border-zinc-800 dark:bg-zinc-900">
+              {/* Segmented control: CV / Cover Letter */}
+              <div className="inline-flex items-center rounded-lg bg-zinc-100 p-1 dark:bg-zinc-800/90">
                 <button
                   type="button"
                   onClick={() => {
@@ -1002,16 +1004,16 @@ export function ExportJudgeModal({
                     setRightMode("preview");
                   }}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
+                    "inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium transition-colors",
                     activeDoc === "cv"
-                      ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
-                      : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
+                      ? "bg-white text-zinc-900 shadow-xs dark:bg-zinc-900 dark:text-zinc-100"
+                      : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200"
                   )}
                 >
-                  <FileText className="h-3.5 w-3.5" />
-                  CV
+                  <FileText className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  <span>CV</span>
                   {judgeReports.cv && (
-                    <span className="font-mono text-[10.5px] opacity-80">
+                    <span className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
                       {judgeReports.cv.overall_score.toFixed(1)}
                     </span>
                   )}
@@ -1023,16 +1025,16 @@ export function ExportJudgeModal({
                     setRightMode("preview");
                   }}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
+                    "inline-flex items-center gap-1.5 rounded-md px-3 py-1 text-xs font-medium transition-colors",
                     activeDoc === "cover_letter"
-                      ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900"
-                      : "text-zinc-600 hover:bg-zinc-100 dark:text-zinc-400 dark:hover:bg-zinc-800"
+                      ? "bg-white text-zinc-900 shadow-xs dark:bg-zinc-900 dark:text-zinc-100"
+                      : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200"
                   )}
                 >
-                  <Mail className="h-3.5 w-3.5" />
-                  Cover Letter
+                  <Mail className="h-3.5 w-3.5" strokeWidth={1.75} />
+                  <span>Cover Letter</span>
                   {judgeReports.cover_letter && (
-                    <span className="font-mono text-[10.5px] opacity-80">
+                    <span className="font-mono text-[11px] text-zinc-500 dark:text-zinc-400">
                       {judgeReports.cover_letter.overall_score.toFixed(1)}
                     </span>
                   )}
@@ -1040,12 +1042,12 @@ export function ExportJudgeModal({
               </div>
 
               <div className="flex flex-wrap items-center gap-2.5">
-                {/* Bộ chọn ngôn ngữ xuất */}
+                {/* Segmented control: Auto / EN / VI */}
                 <div
-                  className="inline-flex items-center rounded-md border border-zinc-200 bg-slate-50 p-0.5 dark:border-zinc-800 dark:bg-zinc-950"
+                  className="inline-flex items-center rounded-lg bg-zinc-100 p-1 dark:bg-zinc-800/90"
                   title="Chọn ngôn ngữ xuất CV & Cover Letter (dịch trung thực 100% sự thật từ CV gốc)"
                 >
-                  <Languages className="mx-1.5 h-3 w-3 text-zinc-400" />
+                  <Languages className="mx-1.5 h-3.5 w-3.5 text-zinc-400" strokeWidth={1.75} />
                   {(
                     [
                       { id: "auto", label: "Auto" },
@@ -1069,10 +1071,10 @@ export function ExportJudgeModal({
                         }
                         onClick={() => handleChangeOutputLanguage(opt.id)}
                         className={cn(
-                          "inline-flex items-center gap-1 rounded px-2 py-1 font-mono text-[11px] font-medium transition-colors disabled:opacity-50",
+                          "inline-flex items-center gap-1 rounded-md px-2 py-1 font-mono text-[11px] font-medium transition-colors disabled:opacity-50",
                           outputLang === opt.id
-                            ? "bg-white text-indigo-700 shadow-sm dark:bg-zinc-800 dark:text-indigo-300"
-                            : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200"
+                            ? "bg-white text-zinc-900 shadow-xs dark:bg-zinc-900 dark:text-zinc-100"
+                            : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200"
                         )}
                       >
                         <span>{opt.label}</span>
@@ -1091,27 +1093,29 @@ export function ExportJudgeModal({
                       disabled={translating || isRefining}
                       title={`Dịch lại bản ${outputLang.toUpperCase()} (cập nhật tên & địa chỉ)`}
                       onClick={() => handleChangeOutputLanguage(outputLang, true)}
-                      className="ml-0.5 rounded px-1.5 py-1 text-zinc-400 transition-colors hover:bg-zinc-200/70 hover:text-zinc-700 disabled:opacity-40 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+                      className="ml-0.5 rounded-md px-1.5 py-1 text-zinc-400 transition-colors hover:bg-white hover:text-zinc-900 disabled:opacity-40 dark:hover:bg-zinc-900 dark:hover:text-zinc-100"
                     >
                       <RefreshCw
                         className={cn("h-3 w-3", translating && "animate-spin")}
+                        strokeWidth={1.75}
                       />
                     </button>
                   )}
                 </div>
 
-                <div className="inline-flex rounded-md border border-zinc-200 bg-slate-50 p-0.5 dark:border-zinc-800 dark:bg-zinc-950">
+                {/* Segmented control: Xem trước / Sửa tay */}
+                <div className="inline-flex rounded-lg bg-zinc-100 p-1 dark:bg-zinc-800/90">
                   <button
                     type="button"
                     onClick={() => setRightMode("preview")}
                     className={cn(
-                      "inline-flex items-center gap-1 rounded px-2.5 py-1 text-xs font-medium transition-colors",
+                      "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
                       rightMode === "preview"
-                        ? "bg-white text-zinc-900 shadow-sm dark:bg-zinc-800 dark:text-zinc-100"
-                        : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400"
+                        ? "bg-white text-zinc-900 shadow-xs dark:bg-zinc-900 dark:text-zinc-100"
+                        : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200"
                     )}
                   >
-                    <Eye className="h-3 w-3" />
+                    <Eye className="h-3.5 w-3.5" strokeWidth={1.75} />
                     Xem trước
                   </button>
                   <button
@@ -1124,13 +1128,13 @@ export function ExportJudgeModal({
                       setRightMode("edit");
                     }}
                     className={cn(
-                      "inline-flex items-center gap-1 rounded px-2.5 py-1 text-xs font-medium transition-colors",
+                      "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
                       rightMode === "edit"
-                        ? "bg-white text-indigo-700 shadow-sm dark:bg-zinc-800 dark:text-indigo-300"
-                        : "text-zinc-500 hover:text-zinc-800 dark:text-zinc-400"
+                        ? "bg-white text-zinc-900 shadow-xs dark:bg-zinc-900 dark:text-zinc-100"
+                        : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-200"
                     )}
                   >
-                    <Pencil className="h-3 w-3" />
+                    <Pencil className="h-3.5 w-3.5" strokeWidth={1.75} />
                     Sửa tay
                   </button>
                 </div>
@@ -1144,7 +1148,7 @@ export function ExportJudgeModal({
                       type="checkbox"
                       checked={preserveStyle}
                       onChange={(e) => setPreserveStyle(e.target.checked)}
-                      className="h-3.5 w-3.5 rounded border-zinc-300 text-indigo-600 focus:ring-indigo-500"
+                      className="h-3.5 w-3.5 rounded border-zinc-300 accent-zinc-900 dark:accent-zinc-100"
                     />
                     <span>Giữ style gốc ({assembled.original_file_ext})</span>
                   </label>
@@ -1156,7 +1160,7 @@ export function ExportJudgeModal({
                       type="checkbox"
                       checked={compact}
                       onChange={(e) => setCompact(e.target.checked)}
-                      className="h-3.5 w-3.5 rounded border-zinc-300 text-indigo-600 focus:ring-indigo-500"
+                      className="h-3.5 w-3.5 rounded border-zinc-300 accent-zinc-900 dark:accent-zinc-100"
                     />
                     <span>Chế độ gọn (1 trang)</span>
                   </label>
@@ -1166,14 +1170,14 @@ export function ExportJudgeModal({
 
             <div className="relative flex-1 overflow-y-auto p-5">
               {(isRefining || translating) && (
-                <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2.5 bg-white/80 backdrop-blur-[2px] dark:bg-zinc-950/80">
-                  <RefreshCw className="h-5 w-5 animate-spin text-indigo-600 dark:text-indigo-400" />
-                  <p className="text-xs font-medium text-zinc-800 dark:text-zinc-200">
+                <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2.5 bg-white/85 backdrop-blur-[2px] dark:bg-zinc-950/85">
+                  <RefreshCw className="h-5 w-5 animate-spin text-zinc-900 dark:text-zinc-100" strokeWidth={1.75} />
+                  <p className="text-xs font-medium text-zinc-900 dark:text-zinc-100">
                     {translating
                       ? "Đang chuyển đổi ngôn ngữ CV & Cover Letter..."
                       : `AI đang biên tập lại ${docLabel} theo gợi ý của Judge...`}
                   </p>
-                  <p className="text-[11px] text-zinc-500">
+                  <p className="text-xs text-zinc-500">
                     {translating
                       ? "Giữ nguyên 100% số liệu, công nghệ, tên công ty và sự thật từ CV gốc"
                       : "Giữ nguyên 100% sự thật từ CV gốc · Xóa mã [Fxxx] · Gộp dòng vỡ"}
@@ -1183,9 +1187,9 @@ export function ExportJudgeModal({
 
               {rightMode === "preview" ? (
                 loadingPreview && !assembled ? (
-                  <div className="mx-auto h-[620px] max-w-[680px] animate-pulse rounded-md border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900" />
+                  <div className="mx-auto h-[620px] max-w-[680px] animate-pulse rounded-xl border border-zinc-200/80 bg-white dark:border-zinc-800 dark:bg-zinc-900" />
                 ) : (
-                  <div className="mx-auto max-w-[700px] overflow-hidden rounded-md border border-zinc-200 bg-white shadow-sm dark:border-zinc-700">
+                  <div className="mx-auto max-w-[700px] overflow-hidden rounded-xl border border-zinc-200/80 bg-white shadow-xs dark:border-zinc-700">
                     <iframe
                       title={
                         activeDoc === "cv"
@@ -1214,7 +1218,7 @@ export function ExportJudgeModal({
                           })
                         }
                         placeholder="Họ và tên"
-                        className="rounded-md border border-zinc-200 bg-slate-50 px-3 py-1.5 text-xs text-zinc-900 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100"
+                        className="rounded-lg border border-zinc-200/80 bg-[#FAFAFA] px-3 py-1.5 text-xs text-zinc-900 focus:border-zinc-400 focus:bg-white focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100"
                       />
                       <input
                         type="text"
@@ -1229,7 +1233,7 @@ export function ExportJudgeModal({
                           })
                         }
                         placeholder="Email"
-                        className="rounded-md border border-zinc-200 bg-slate-50 px-3 py-1.5 text-xs text-zinc-900 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100"
+                        className="rounded-lg border border-zinc-200/80 bg-[#FAFAFA] px-3 py-1.5 text-xs text-zinc-900 focus:border-zinc-400 focus:bg-white focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100"
                       />
                       <input
                         type="text"
@@ -1244,7 +1248,7 @@ export function ExportJudgeModal({
                           })
                         }
                         placeholder="Số điện thoại"
-                        className="rounded-md border border-zinc-200 bg-slate-50 px-3 py-1.5 text-xs text-zinc-900 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100"
+                        className="rounded-lg border border-zinc-200/80 bg-[#FAFAFA] px-3 py-1.5 text-xs text-zinc-900 focus:border-zinc-400 focus:bg-white focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100"
                       />
                       <input
                         type="text"
@@ -1259,7 +1263,7 @@ export function ExportJudgeModal({
                           })
                         }
                         placeholder="Địa chỉ / Thành phố"
-                        className="rounded-md border border-zinc-200 bg-slate-50 px-3 py-1.5 text-xs text-zinc-900 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100"
+                        className="rounded-lg border border-zinc-200/80 bg-[#FAFAFA] px-3 py-1.5 text-xs text-zinc-900 focus:border-zinc-400 focus:bg-white focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100"
                       />
                     </div>
                   </div>
@@ -1287,7 +1291,7 @@ export function ExportJudgeModal({
                             });
                             setDraftCv(next);
                           }}
-                          className="inline-flex items-center gap-1 rounded px-2 py-0.5 text-[11px] font-medium text-indigo-600 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-indigo-950/50"
+                          className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
                         >
                           <Plus className="h-3 w-3" />
                           Thêm dòng
@@ -1312,7 +1316,7 @@ export function ExportJudgeModal({
                                   next.sections[sIdx].bullets[bIdx].text = e.target.value;
                                   setDraftCv(next);
                                 }}
-                                className="w-full resize-y rounded-md border border-zinc-200 bg-slate-50 px-3 py-2 text-[13.5px] leading-relaxed text-zinc-900 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100"
+                                className="w-full resize-y rounded-lg border border-zinc-200/80 bg-[#FAFAFA] px-3 py-2 text-[13.5px] leading-relaxed text-zinc-900 focus:border-zinc-400 focus:bg-white focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100"
                               />
                               <button
                                 type="button"
@@ -1345,7 +1349,7 @@ export function ExportJudgeModal({
                       onChange={(e) =>
                         setDraftCl({ ...draftCl, subject: e.target.value })
                       }
-                      className="w-full rounded-md border border-zinc-200 bg-slate-50 px-3 py-2 text-sm text-zinc-900 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100"
+                      className="w-full rounded-lg border border-zinc-200/80 bg-[#FAFAFA] px-3 py-2 text-sm text-zinc-900 focus:border-zinc-400 focus:bg-white focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100"
                     />
                   </div>
 
@@ -1407,7 +1411,7 @@ export function ExportJudgeModal({
                             next.blocks[idx].text = e.target.value;
                             setDraftCl(next);
                           }}
-                          className="w-full resize-y rounded-md border border-zinc-200 bg-slate-50 px-3 py-2 text-[14px] leading-relaxed text-zinc-900 focus:border-indigo-500 focus:bg-white focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100"
+                          className="w-full resize-y rounded-lg border border-zinc-200/80 bg-[#FAFAFA] px-3 py-2 text-[14px] leading-relaxed text-zinc-900 focus:border-zinc-400 focus:bg-white focus:outline-none dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-100"
                         />
                       </div>
                     ))
