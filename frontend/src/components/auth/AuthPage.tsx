@@ -99,14 +99,18 @@ export function AuthPage({
   return (
     <div className="flex min-h-screen flex-col bg-[#FAFAFA] text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
       <header className="flex h-14 items-center justify-between border-b border-zinc-200/70 bg-white/80 px-6 backdrop-blur-sm dark:border-zinc-800 dark:bg-zinc-900/80">
-        <div className="flex items-center gap-2.5">
+        <button
+          type="button"
+          onClick={() => onNavigate("/")}
+          className="flex items-center gap-2.5 text-left transition-opacity hover:opacity-80"
+        >
           <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-zinc-900 font-mono text-xs font-semibold text-white dark:bg-zinc-100 dark:text-zinc-900">
             G
           </div>
           <span className="text-sm font-semibold tracking-tight">
             grounded-cv-jd-tailor
           </span>
-        </div>
+        </button>
 
         <Button
           variant="ghost"

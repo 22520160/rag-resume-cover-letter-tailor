@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AdminDashboard } from "@/components/admin/AdminDashboard";
+import { AuthLoadingPage } from "@/components/auth/AuthLoadingPage";
 import { AuthPage } from "@/components/auth/AuthPage";
 import { CoverLetterColumn } from "@/components/cover-letter/CoverLetterColumn";
 import { CvDiffColumn } from "@/components/diff/CvDiffColumn";
 import { ExportJudgeModal } from "@/components/export/ExportJudgeModal";
 import { JdRequirementsColumn } from "@/components/jd/JdRequirementsColumn";
+import { LandingPage } from "@/components/landing/LandingPage";
 import { EmptyState } from "@/components/layout/EmptyState";
 import type { InspectedSource } from "@/components/layout/EvidenceSidebar";
 import { PipelineSkeleton } from "@/components/layout/PipelineSkeleton";
@@ -148,9 +150,12 @@ export function App() {
     return localStorage.getItem("cv-tailor-theme") === "dark";
   });
 
-  // Client-side routing (/login, /register, /, /admin)
+  // Client-side routing (/login, /register, /, /admin, /privacy)
   const [pathname, setPathname] = useState<string>(
     () => window.location.pathname || "/"
+  );
+  const [isOAuthCallback] = useState<boolean>(
+    () => typeof window !== "undefined" && window.location.hash.includes("token=")
   );
   const [currentUser, setCurrentUser] = useState<UserPublic | null>(null);
   const [authLoading, setAuthLoading] = useState<boolean>(true);
@@ -235,7 +240,7 @@ export function App() {
     if (pathname === "/privacy") return;
     const isAuthRoute = pathname === "/login" || pathname === "/register";
 
-    if (!currentUser && !isAuthRoute) {
+    if (!currentUser && pathname !== "/" && !isAuthRoute) {
       navigate("/login", true);
       return;
     }
@@ -320,7 +325,7 @@ export function App() {
     setExportModalOpen(false);
     setTutorialOpen(false);
     localStorage.removeItem(ACTIVE_SESSION_KEY);
-    navigate("/login", true);
+    navigate("/", true);
   };
 
   const factsById = useMemo(() => {
@@ -595,7 +600,7 @@ export function App() {
           </div>
           <button
             type="button"
-            onClick={() => navigate(currentUser ? "/" : "/login")}
+            onClick={() => navigate("/")}
             className="mt-6 rounded-lg bg-zinc-900 px-4 py-2 text-xs font-medium text-white hover:bg-zinc-800 dark:bg-zinc-100 dark:text-zinc-900"
           >
             Quay lại ứng dụng
@@ -606,21 +611,26 @@ export function App() {
   }
 
   if (authLoading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[#FAFAFA] text-sm text-zinc-500 dark:bg-zinc-950 dark:text-zinc-400">
-        Đang kiểm tra phiên đăng nhập...
-      </div>
-    );
+    return <AuthLoadingPage isOAuthCallback={isOAuthCallback} />;
   }
 
   if (!currentUser) {
+    if (pathname === "/login" || pathname === "/register") {
+      return (
+        <AuthPage
+          mode={pathname === "/register" ? "register" : "login"}
+          darkMode={darkMode}
+          onToggleDark={() => setDarkMode((v) => !v)}
+          onNavigate={(to) => navigate(to)}
+          onAuthenticated={handleAuthenticated}
+        />
+      );
+    }
     return (
-      <AuthPage
-        mode={pathname === "/register" ? "register" : "login"}
+      <LandingPage
         darkMode={darkMode}
         onToggleDark={() => setDarkMode((v) => !v)}
         onNavigate={(to) => navigate(to)}
-        onAuthenticated={handleAuthenticated}
       />
     );
   }
