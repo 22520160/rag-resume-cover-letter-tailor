@@ -85,6 +85,29 @@ Repo đã có sẵn [frontend/vercel.json](frontend/vercel.json) để rewrite S
 
 ---
 
+## Bước 5 — Tự động hóa CI/CD với GitHub Actions
+
+Repo đã cấu hình sẵn workflow [.github/workflows/ci.yml](.github/workflows/ci.yml) chạy trên GitHub-hosted runner (`ubuntu-latest`) gồm 3 job:
+1. `checks` (chạy trên mọi `push` và `pull_request` vào `main`): `ruff check`, `pytest` (`USE_MOCK_LLM=true`, `STORAGE_BACKEND=sqlite`), kiểm thử 0-token `eval/run_eval.py --mode guardrails-only`, `tsc --noEmit` và `npm run build`.
+2. `deploy_backend` (chỉ chạy khi `push` lên `main` sau khi `checks` pass): build & push Docker image (`linux/amd64`) lên `ghcr.io/<owner>/<repo>` với tag `<sha>` & `latest`, sau đó gọi `RENDER_DEPLOY_HOOK_URL`.
+3. `deploy_frontend` (chỉ chạy khi `push` lên `main` sau khi `checks` pass): chạy `vercel pull` → `vercel build --prod` → `vercel deploy --prebuilt --prod` từ thư mục `frontend/`.
+
+### 1. Thêm 4 GitHub Actions Secrets
+Vào **GitHub Repo → Settings → Secrets and variables → Actions → New repository secret** và thêm:
+
+| Secret | Cách lấy |
+|---|---|
+| `RENDER_DEPLOY_HOOK_URL` | Render Dashboard → chọn Web Service backend → **Settings → Deploy Hook** → copy URL dạng `https://api.render.com/deploy/srv-...?key=...`. |
+| `VERCEL_TOKEN` | Vercel Dashboard → **Account Settings → Tokens → Create Token** (chọn scope phù hợp và thời hạn). |
+| `VERCEL_ORG_ID` | Chạy `npx vercel link` trong thư mục `frontend/` rồi đọc `orgId` trong `frontend/.vercel/project.json` *(hoặc lấy tại Vercel **Account/Team Settings → General → Team/User ID**)*. |
+| `VERCEL_PROJECT_ID` | Đọc `projectId` trong `frontend/.vercel/project.json` *(hoặc Vercel Project → **Settings → General → Project ID**)*. |
+
+### 2. Tắt Auto-Deploy mặc định để CI kiểm soát việc release
+- **Trên Render (bắt buộc để tránh deploy trùng trước khi test pass):** Vào Web Service backend → **Settings → Build & Deploy → Auto-Deploy** → chọn **No**. Từ đây Render chỉ deploy khi job `deploy_backend` pass toàn bộ `checks` và gọi Deploy Hook.
+- **Trên Vercel (khuyến nghị):** Nếu muốn chỉ deploy qua GitHub Actions sau khi `checks` pass, vào Project → **Settings → Git → Ignored Build Step** (hoặc ngắt Git auto-deploy) để tránh Vercel tự build song song.
+
+---
+
 ## Lưu ý kỹ thuật đã được xử lý sẵn cho Production
 - **Cross-site Auth (Vercel ↔ Render):** Tự động bật `SameSite=None; Secure; HttpOnly` cookie khi `FRONTEND_URL` dùng HTTPS, kết hợp **Bearer Token fallback** (trả qua URL fragment `#token=...` khi Google callback và xóa ngay khỏi thanh địa chỉ) nên hoạt động ổn định trên cả Chrome, Safari, iOS và chế độ ẩn danh chặn 3rd-party cookie.
 - **OAuth CSRF State chống lỗi trên Safari:** Tham số `state` của Google OAuth được ký HMAC-SHA256 kèm thời hạn 10 phút bên cạnh state cookie.

@@ -29,14 +29,14 @@ def aggregate_usage_logs(
 ) -> AdminUsageResponse:
     """Shared dialect-independent analytics aggregator for PostgreSQL & SQLite."""
     total_requests = len(all_logs)
-    total_prompt = sum(l.prompt_tokens for l in all_logs)
-    total_completion = sum(l.completion_tokens for l in all_logs)
-    total_tokens = sum(l.total_tokens for l in all_logs)
-    total_cost = round(sum(l.estimated_cost_usd for l in all_logs), 6)
-    error_cnt = sum(1 for l in all_logs if l.status == "error")
+    total_prompt = sum(log.prompt_tokens for log in all_logs)
+    total_completion = sum(log.completion_tokens for log in all_logs)
+    total_tokens = sum(log.total_tokens for log in all_logs)
+    total_cost = round(sum(log.estimated_cost_usd for log in all_logs), 6)
+    error_cnt = sum(1 for log in all_logs if log.status == "error")
     error_rate = round(error_cnt / total_requests, 4) if total_requests > 0 else 0.0
     avg_latency = (
-        int(round(sum(l.latency_ms for l in all_logs) / total_requests))
+        int(round(sum(log.latency_ms for log in all_logs) / total_requests))
         if total_requests > 0
         else 0
     )
@@ -52,34 +52,34 @@ def aggregate_usage_logs(
     )
     user_map: dict[str, dict] = {}
 
-    for l in all_logs:
-        day = (l.created_at or "")[:10] or "unknown"
+    for log in all_logs:
+        day = (log.created_at or "")[:10] or "unknown"
         daily_map[day]["requests"] += 1
-        daily_map[day]["tokens"] += l.total_tokens
-        daily_map[day]["cost_usd"] += l.estimated_cost_usd
+        daily_map[day]["tokens"] += log.total_tokens
+        daily_map[day]["cost_usd"] += log.estimated_cost_usd
 
-        mk = (l.model, l.provider)
+        mk = (log.model, log.provider)
         model_map[mk]["requests"] += 1
-        model_map[mk]["tokens"] += l.total_tokens
-        model_map[mk]["cost_usd"] += l.estimated_cost_usd
+        model_map[mk]["tokens"] += log.total_tokens
+        model_map[mk]["cost_usd"] += log.estimated_cost_usd
 
-        endpoint_map[l.endpoint]["requests"] += 1
-        endpoint_map[l.endpoint]["tokens"] += l.total_tokens
-        endpoint_map[l.endpoint]["cost_usd"] += l.estimated_cost_usd
+        endpoint_map[log.endpoint]["requests"] += 1
+        endpoint_map[log.endpoint]["tokens"] += log.total_tokens
+        endpoint_map[log.endpoint]["cost_usd"] += log.estimated_cost_usd
 
-        uid_key = l.user_id or "anonymous"
+        uid_key = log.user_id or "anonymous"
         if uid_key not in user_map:
             user_map[uid_key] = {
-                "user_id": l.user_id,
-                "name": l.user_name or "System / Anonymous",
-                "email": l.user_email or "",
+                "user_id": log.user_id,
+                "name": log.user_name or "System / Anonymous",
+                "email": log.user_email or "",
                 "requests": 0,
                 "tokens": 0,
                 "cost_usd": 0.0,
             }
         user_map[uid_key]["requests"] += 1
-        user_map[uid_key]["tokens"] += l.total_tokens
-        user_map[uid_key]["cost_usd"] += l.estimated_cost_usd
+        user_map[uid_key]["tokens"] += log.total_tokens
+        user_map[uid_key]["cost_usd"] += log.estimated_cost_usd
 
     daily_series = [
         DailyUsagePoint(

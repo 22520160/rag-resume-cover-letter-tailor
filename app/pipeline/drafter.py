@@ -25,7 +25,6 @@ def _draft_deterministic(
 ) -> Tuple[list[DiffItem], list[CoverLetterBlock]]:
     """Strictly grounded deterministic drafter (used in Mock mode or as safe fallback)."""
     facts_by_id = {f.fact_id: f for f in cv_facts}
-    reqs_by_id = {r.req_id: r for r in jd_reqs}
 
     # Map each CV fact_id -> list of (req_id, status) ONLY for matched / adjacent
     fact_to_reqs: dict[str, list[tuple[str, Literal["matched", "adjacent"]]]] = {}

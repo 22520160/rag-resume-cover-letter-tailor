@@ -915,7 +915,7 @@ def test_translation_name_location_cache_and_invalidation(test_client: TestClien
 
     # Count translate_document usage logs before cache hits
     usage_before = get_container().store.get_usage_analytics(range_key="all", page=1, page_size=50)
-    trans_calls_before = sum(1 for l in usage_before.logs if l.endpoint == "translate_document")
+    trans_calls_before = sum(1 for item in usage_before.logs if item.endpoint == "translate_document")
 
     # 3. Switch back to VI and then EN again -> BOTH are CACHE HITS (0 LLM calls, 0 new logs!)
     r_vi_hit = test_client.post(
@@ -933,7 +933,7 @@ def test_translation_name_location_cache_and_invalidation(test_client: TestClien
     assert r_en_hit.json()["cv"]["contact"]["full_name"] == "Pham Le Chuan"
 
     usage_after = get_container().store.get_usage_analytics(range_key="all", page=1, page_size=50)
-    trans_calls_after = sum(1 for l in usage_after.logs if l.endpoint == "translate_document")
+    trans_calls_after = sum(1 for item in usage_after.logs if item.endpoint == "translate_document")
     assert trans_calls_after == trans_calls_before
 
     # 4. Cache invalidation: Manual edit on EN updates translations.en and clears translations.vi!
