@@ -2,7 +2,7 @@
 
 [![CI/CD Pipeline](https://github.com/22520160/rag-resume-cover-letter-tailor/actions/workflows/ci.yml/badge.svg)](https://github.com/22520160/rag-resume-cover-letter-tailor/actions/workflows/ci.yml)
 
-**Live Demo:** https://rag-resume-cover-letter-tailor.vercel.app *(Lưu ý: Backend chạy trên Render Free Tier nên request đầu tiên sau thời gian nghỉ có thể mất ~20–30 giây để cold-start; màn hình chờ có hiển thị bộ đếm trạng thái tự động.)*
+**Live Demo:** https://rag-resume-cover-letter-tailor.vercel.app · **Hướng dẫn sử dụng:** [GUIDE.md](GUIDE.md) *(Lưu ý: Backend chạy trên Render Free Tier nên request đầu tiên sau thời gian nghỉ có thể mất ~20–30 giây để cold-start; màn hình chờ có hiển thị bộ đếm trạng thái tự động.)*
 
 Hệ thống **Dual-Index RAG Resume Tailor & Cover Letter Generator** giúp tối ưu CV và soạn thư giới thiệu (Cover Letter) bám sát Job Description (JD) và **tuyệt đối trung thực với sự thật trong CV gốc** — chống ảo giác (hallucination) nhờ 4 lớp Input Guardrails, trích dẫn chứng cứ bắt buộc (`F00x`), Post-Generation Verifier, và LLM-as-a-Judge tách riêng CV / Cover Letter kèm Rollback & xuất PDF/DOCX chuẩn ATS.
 
@@ -141,6 +141,7 @@ rag-resume-cover-letter-tailor/
 ├── docker-compose.yml               # Khởi chạy PostgreSQL + pgvector (pg16) ở local
 ├── ruff.toml                        # Cấu hình lint Ruff cho Backend & CI
 ├── DEPLOY.md                        # Hướng dẫn triển khai Production (Supabase, Render, Vercel, CI/CD)
+├── GUIDE.md                         # Hướng dẫn sử dụng chi tiết cho người dùng cuối
 ├── EVAL.md                          # Hướng dẫn kiểm thử & bảng kết quả đánh giá
 ├── requirements.txt
 ├── .env.example
