@@ -1,5 +1,9 @@
 # grounded-cv-jd-tailor
 
+[![CI/CD Pipeline](https://github.com/22520160/rag-resume-cover-letter-tailor/actions/workflows/ci.yml/badge.svg)](https://github.com/22520160/rag-resume-cover-letter-tailor/actions/workflows/ci.yml)
+
+**Live Demo:** https://rag-resume-cover-letter-tailor.vercel.app *(Lưu ý: Backend chạy trên Render Free Tier nên request đầu tiên sau thời gian nghỉ có thể mất ~20–30 giây để cold-start; màn hình chờ có hiển thị bộ đếm trạng thái tự động.)*
+
 Hệ thống **Dual-Index RAG Resume Tailor & Cover Letter Generator** giúp tối ưu CV và soạn thư giới thiệu (Cover Letter) bám sát Job Description (JD) và **tuyệt đối trung thực với sự thật trong CV gốc** — chống ảo giác (hallucination) nhờ 4 lớp Input Guardrails, trích dẫn chứng cứ bắt buộc (`F00x`), Post-Generation Verifier, và LLM-as-a-Judge tách riêng CV / Cover Letter kèm Rollback & xuất PDF/DOCX chuẩn ATS.
 
 ---
@@ -62,6 +66,12 @@ Hệ thống **Dual-Index RAG Resume Tailor & Cover Letter Generator** giúp t�
 - **Giữ nguyên style CV gốc khi xuất PDF / DOCX:**
   - Với CV gốc `.docx`: thay thế nội dung **in-place** trên bản sao file gốc để giữ 100% font, màu sắc, bảng biểu, layout.
   - Với CV gốc `.pdf`: trích xuất `original_style` (font, cỡ chữ, bảng màu, 1/2 cột, thứ tự mục) qua `PyMuPDF` để giữ nguyên diện mạo khi xem trước & xuất file, kèm chế độ gọn ép 1 trang.
+- **Landing Page & Auth Loading Page tối giản:**
+  - Trang giới thiệu sản phẩm sắc nét tại `/` cho người dùng chưa đăng nhập (kèm mockup đối chiếu chứng cứ, 4 trụ cột kiến trúc và chỉ số eval thực tế), tự động vào Focused Workspace khi đã đăng nhập.
+  - Màn hình chờ xác thực Google OAuth (`AuthLoadingPage`) hiển thị bộ đếm xử lý Render cold-start sau 4 giây, cùng trang `/privacy` công khai phục vụ Google OAuth consent screen.
+- **Triển khai Production & CI/CD tự động:**
+  - Pipeline GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) tự động kiểm tra chất lượng trước khi release (`ruff`, `pytest`, `guardrails-only`, `tsc --noEmit`, `vite build`).
+  - Khi mọi kiểm tra đều xanh trên nhánh `main`, tự động build & push Docker image (`linux/amd64`) lên GHCR và kích hoạt deploy song song lên Render (Backend) và Vercel (Frontend).
 - **Xác thực, Cô lập dữ liệu User & Admin Dashboard (`/admin`):**
   - Đăng nhập bằng **Google OAuth** và **Email / Mật khẩu** (`scrypt` + JWT lưu `HttpOnly Cookie`), tự động gán quyền `admin` cho email trong `ADMIN_EMAILS`.
   - Cô lập dữ liệu chặt chẽ theo `user_id` (trả `403 Forbidden` nếu truy cập chéo phiên người khác).
@@ -75,6 +85,7 @@ Hệ thống **Dual-Index RAG Resume Tailor & Cover Letter Generator** giúp t�
 - **Frontend:** React + TypeScript + Vite + Tailwind CSS, `lucide-react`, Google Fonts (`Be Vietnam Pro` & `JetBrains Mono`)
 - **LLM & Embedding:** **DeepSeek API** (`deepseek-chat` cho Pipeline/Refine/Translate, `deepseek-reasoner` cho LLM-as-a-Judge) + **Local Hybrid Embedding 768 chiều** (không cần API key embedding phụ), hỗ trợ fallback Gemini / OpenAI và `MockLLMClient` offline.
 - **Database & Retrieval:** PostgreSQL + `pgvector` + `tsvector` FTS (kèm `SQLite FTS5` fallback cho test/chạy không cần Docker).
+- **Deployment & CI/CD:** Supabase (`pgvector`), Render (Docker), Vercel, GitHub Actions, GitHub Container Registry (GHCR), Google OAuth 2.0.
 
 ---
 
@@ -82,6 +93,8 @@ Hệ thống **Dual-Index RAG Resume Tailor & Cover Letter Generator** giúp t�
 
 ```text
 rag-resume-cover-letter-tailor/
+├── .github/workflows/
+│   └── ci.yml                       # GitHub Actions CI/CD (Checks → GHCR/Render + Vercel)
 ├── app/                             # Backend (FastAPI + RAG + Auth + Judge)
 │   ├── main.py                      # FastAPI entrypoint, CORS, lifespan, /health
 │   ├── config.py                    # Cấu hình Pydantic Settings đọc từ .env
@@ -103,9 +116,10 @@ rag-resume-cover-letter-tailor/
 │   └── utils/text.py                # Chuẩn hóa tech alias, trích xuất metrics/years/entities
 ├── frontend/                        # Frontend (React + TypeScript + Vite + Tailwind CSS)
 │   ├── src/
-│   │   ├── App.tsx                  # Routing (/login, /register, /, /admin) & Focused Workspace
+│   │   ├── App.tsx                  # Routing (/, /login, /register, /admin, /privacy) & Focused Workspace
 │   │   ├── components/
-│   │   │   ├── auth/                # AuthPage (/login, /register, Google Login)
+│   │   │   ├── landing/             # LandingPage (giới thiệu sản phẩm, mockup đối chiếu, Eval Metrics)
+│   │   │   ├── auth/                # AuthPage (/login, /register, Google Login) & AuthLoadingPage
 │   │   │   ├── admin/               # AdminDashboard (4 tab + biểu đồ API Usage & Chi phí)
 │   │   │   ├── jd/                  # Tab 1: Phân tích JD & Câu hỏi Skill Gap
 │   │   │   ├── diff/                # Tab 2: Sửa CV Diff & phím tắt J/K/A/R
@@ -115,13 +129,18 @@ rag-resume-cover-letter-tailor/
 │   │   │   └── ui/                  # Button, Badge (chuẩn Linear / Vercel)
 │   │   ├── lib/                     # api.ts, guardrails.ts, utils.ts
 │   │   └── types/api.ts             # TypeScript interfaces khớp backend
+│   ├── vercel.json                  # SPA rewrite cho Vercel (/login, /admin, /privacy không bị 404)
 │   └── package.json
 ├── eval/                            # Offline Evaluation Suite (chi tiết xem EVAL.md)
 │   ├── datasets/                    # valid_pairs.json (6 cặp), guardrail_cases.json (12 ca), scanned_mock.pdf
 │   ├── reports/                     # latest_report.md, latest_report.json
 │   └── run_eval.py                  # CLI: --mode guardrails-only | --mode full --limit N
 ├── tests/test_pipeline.py           # 11 bài test pytest (Pipeline, Judge, Rollback, Auth/403, Guardrails, Cache)
-├── docker-compose.yml               # Khởi chạy PostgreSQL + pgvector (pg16)
+├── Dockerfile                       # Image Python 3.12 + font Unicode tiếng Việt cho Render / GHCR
+├── render.yaml                      # Blueprint cấu hình Web Service Backend trên Render
+├── docker-compose.yml               # Khởi chạy PostgreSQL + pgvector (pg16) ở local
+├── ruff.toml                        # Cấu hình lint Ruff cho Backend & CI
+├── DEPLOY.md                        # Hướng dẫn triển khai Production (Supabase, Render, Vercel, CI/CD)
 ├── EVAL.md                          # Hướng dẫn kiểm thử & bảng kết quả đánh giá
 ├── requirements.txt
 ├── .env.example
@@ -219,6 +238,19 @@ Sau khi cả 2 chạy xong:
 - **Trang quản trị Admin:** `http://localhost:5173/admin` *(yêu cầu tài khoản có `role = admin`)*
 - **Backend Healthcheck:** `http://127.0.0.1:8001/health`
 - **Backend Swagger API Docs:** `http://127.0.0.1:8001/docs`
+
+---
+
+## Triển khai Production & CI/CD
+
+Hệ thống đang vận hành theo mô hình tách tầng gọn nhẹ và hoàn toàn tự động hóa release qua GitHub Actions:
+
+- **Database:** **Supabase** (PostgreSQL + `pgvector`, tương thích Transaction Pooler cổng `6543` với `sslmode=require`).
+- **Backend API:** **Render** chạy container từ [Dockerfile](Dockerfile) (cài sẵn font Unicode tiếng Việt cho xuất PDF) + Google OAuth 2.0 (hỗ trợ `SameSite=None; Secure` cookie và Bearer token fallback).
+- **Frontend SPA:** **Vercel** với [frontend/vercel.json](frontend/vercel.json) SPA rewrite cho các route `/login`, `/admin`, `/privacy`.
+- **CI/CD Gate ([.github/workflows/ci.yml](.github/workflows/ci.yml)):** Mọi `push`/`PR` vào `main` phải vượt qua toàn bộ job `checks` (`ruff`, `pytest`, `eval/run_eval.py --mode guardrails-only`, `tsc --noEmit`, `vite build`). Chỉ khi `checks` đạt 100%, pipeline mới build/push Docker image lên **GHCR** và kích hoạt deploy đồng thời lên **Render** và **Vercel**.
+
+Xem hướng dẫn cấu hình biến môi trường, Google OAuth và 4 GitHub Actions Secrets chi tiết tại [DEPLOY.md](DEPLOY.md).
 
 ---
 
