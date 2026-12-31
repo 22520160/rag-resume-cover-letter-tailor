@@ -90,7 +90,7 @@ Repo đã có sẵn [frontend/vercel.json](frontend/vercel.json) để rewrite S
 Repo đã cấu hình sẵn workflow [.github/workflows/ci.yml](.github/workflows/ci.yml) chạy trên GitHub-hosted runner (`ubuntu-latest`) gồm 3 job:
 1. `checks` (chạy trên mọi `push` và `pull_request` vào `main`): `ruff check`, `pytest` (`USE_MOCK_LLM=true`, `STORAGE_BACKEND=sqlite`), kiểm thử 0-token `eval/run_eval.py --mode guardrails-only`, `tsc --noEmit` và `npm run build`.
 2. `deploy_backend` (chỉ chạy khi `push` lên `main` sau khi `checks` pass): build & push Docker image (`linux/amd64`) lên `ghcr.io/<owner>/<repo>` với tag `<sha>` & `latest`, sau đó gọi `RENDER_DEPLOY_HOOK_URL`.
-3. `deploy_frontend` (chỉ chạy khi `push` lên `main` sau khi `checks` pass): chạy `vercel pull` → `vercel build --prod` → `vercel deploy --prebuilt --prod` từ thư mục `frontend/`.
+3. `deploy_frontend` (chỉ chạy khi `push` lên `main` sau khi `checks` pass): cài `npm ci` trong `frontend/`, sau đó chạy `vercel pull` → `vercel build --prod` → `vercel deploy --prebuilt --prod` từ thư mục gốc repo (tự động bám theo **Root Directory = `frontend`** trên Vercel Project Settings).
 
 ### 1. Thêm 4 GitHub Actions Secrets
 Vào **GitHub Repo → Settings → Secrets and variables → Actions → New repository secret** và thêm:
