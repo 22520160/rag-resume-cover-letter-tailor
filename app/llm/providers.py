@@ -1,9 +1,10 @@
+import asyncio
 import hashlib
 import json
 import logging
 import random
 import time
-from typing import Callable, Type, TypeVar
+from typing import Awaitable, Callable, Type, TypeVar
 
 from pydantic import BaseModel
 
@@ -34,6 +35,60 @@ def _retry_with_backoff(fn: Callable, max_retries: int = 3):
             sleep_s = (2**attempt) + random.uniform(0.1, 0.5)
             time.sleep(sleep_s)
     raise last_err  # pragma: no cover
+
+
+async def _aretry_with_backoff(fn: Callable[[], Awaitable], max_retries: int = 3):
+    last_err = None
+    for attempt in range(max_retries):
+        try:
+            return await fn()
+        except Exception as exc:  # noqa: BLE001
+            last_err = exc
+            msg = str(exc).lower()
+            transient = any(
+                code in msg
+                for code in ("429", "rate limit", "resource_exhausted", "503", "500", "timeout")
+            )
+            if not transient or attempt == max_retries - 1:
+                raise
+            sleep_s = (2**attempt) + random.uniform(0.1, 0.5)
+            await asyncio.sleep(sleep_s)
+    raise last_err  # pragma: no cover
+
+
+def _extract_json_block(raw: str) -> str:
+    content = (raw or "{}").strip()
+    if content.startswith("```"):
+        lines = content.splitlines()
+        if len(lines) >= 2 and lines[-1].strip().startswith("```"):
+            content = "\n".join(lines[1:-1]).strip()
+    start = content.find("{")
+    end = content.rfind("}")
+    if start != -1 and end != -1 and end > start:
+        return content[start : end + 1]
+    return content
+
+
+def _extract_cache_hit_tokens(usage) -> int:
+    if usage is None:
+        return 0
+    hit = getattr(usage, "prompt_cache_hit_tokens", None)
+    if hit is not None:
+        return int(hit or 0)
+    details = getattr(usage, "prompt_tokens_details", None)
+    if details is not None:
+        cached = getattr(details, "cached_tokens", None)
+        if cached is not None:
+            return int(cached or 0)
+    return 0
+
+
+def _is_model_not_found_error(exc: Exception) -> bool:
+    msg = str(exc).lower()
+    return any(
+        hint in msg
+        for hint in ("model not exist", "model_not_found", "does not exist", "invalid model", "404")
+    )
 
 
 class GeminiLLMClient(LLMClient):
@@ -183,6 +238,9 @@ class GeminiEmbeddingClient(EmbeddingClient):
 
 
 class OpenAILLMClient(LLMClient):
+    """OpenAI-compatible client (DeepSeek / OpenAI) with native AsyncOpenAI support,
+    prefix-cache-friendly prompt layout, and automatic fallback model handling."""
+
     def __init__(
         self,
         api_key: str,
@@ -190,19 +248,59 @@ class OpenAILLMClient(LLMClient):
         base_url: str = "",
         max_retries: int = 3,
         temperature: float = 0.1,
+        fallback_model: str = "",
     ):
         if not api_key:
             raise ValueError("OPENAI_API_KEY is required when LLM_PROVIDER=openai.")
-        from openai import OpenAI
+        from openai import AsyncOpenAI, OpenAI
 
         kwargs = {"api_key": api_key}
         if base_url:
             kwargs["base_url"] = base_url
         self._client = OpenAI(**kwargs)
+        self._async_client = AsyncOpenAI(**kwargs)
         self._model = model
+        self._fallback_model = fallback_model.strip() if fallback_model and fallback_model.strip() != model else ""
         self._base_url = base_url
         self._max_retries = max_retries
         self._temperature = temperature
+
+    @property
+    def model_name(self) -> str:
+        return self._model
+
+    def _build_structured_kwargs(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+        response_model: Type[T],
+        model_override: str | None = None,
+    ) -> tuple[dict, str]:
+        """Keep `system_prompt` untouched and append schema to the end of `user_prompt`
+        so DeepSeek KV Prefix Caching maximizes cache hits on System Prompt + CV Facts."""
+        schema_str = json.dumps(
+            response_model.model_json_schema(),
+            ensure_ascii=False,
+            separators=(",", ":"),
+        )
+        full_user = (
+            f"{user_prompt}\n\nRespond ONLY with valid JSON matching this schema:\n{schema_str}"
+        )
+        active_model = model_override or self._model
+        req_kwargs: dict = {
+            "model": active_model,
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": full_user},
+            ],
+        }
+        is_reasoner = "reasoner" in active_model.lower()
+        if not is_reasoner:
+            req_kwargs["temperature"] = self._temperature
+            req_kwargs["response_format"] = {"type": "json_object"}
+        else:
+            req_kwargs["temperature"] = self._temperature
+        return req_kwargs, full_user
 
     def generate_structured(
         self,
@@ -210,45 +308,31 @@ class OpenAILLMClient(LLMClient):
         user_prompt: str,
         response_model: Type[T],
     ) -> T:
-        schema_str = json.dumps(response_model.model_json_schema(), ensure_ascii=False)
-        full_system = (
-            f"{system_prompt}\n\nRespond ONLY with valid JSON matching this schema:\n{schema_str}"
-        )
-
-        def _extract_json(raw: str) -> str:
-            content = (raw or "{}").strip()
-            if content.startswith("```"):
-                lines = content.splitlines()
-                if len(lines) >= 2 and lines[-1].strip().startswith("```"):
-                    content = "\n".join(lines[1:-1]).strip()
-            start = content.find("{")
-            end = content.rfind("}")
-            if start != -1 and end != -1 and end > start:
-                return content[start : end + 1]
-            return content
+        provider_label = "deepseek" if "deepseek" in (self._base_url or self._model).lower() else "openai"
 
         def _call():
             t0 = time.perf_counter()
-            provider_label = "deepseek" if "deepseek" in (self._base_url or self._model).lower() else "openai"
-            req_kwargs = {
-                "model": self._model,
-                "messages": [
-                    {"role": "system", "content": full_system},
-                    {"role": "user", "content": user_prompt},
-                ],
-            }
-            is_reasoner = "reasoner" in self._model.lower()
-            if not is_reasoner:
-                req_kwargs["temperature"] = self._temperature
-                req_kwargs["response_format"] = {"type": "json_object"}
-            else:
-                req_kwargs["temperature"] = self._temperature
-
+            req_kwargs, full_user = self._build_structured_kwargs(
+                system_prompt, user_prompt, response_model
+            )
             try:
                 try:
                     resp = self._client.chat.completions.create(**req_kwargs)
                 except Exception as exc:  # noqa: BLE001
-                    if "response_format" in req_kwargs or "temperature" in req_kwargs:
+                    if self._fallback_model and _is_model_not_found_error(exc):
+                        logger.warning(
+                            "Model '%s' unavailable (%s); falling back to '%s'.",
+                            self._model,
+                            exc,
+                            self._fallback_model,
+                        )
+                        self._model = self._fallback_model
+                        self._fallback_model = ""
+                        req_kwargs, full_user = self._build_structured_kwargs(
+                            system_prompt, user_prompt, response_model, model_override=self._model
+                        )
+                        resp = self._client.chat.completions.create(**req_kwargs)
+                    elif "response_format" in req_kwargs or "temperature" in req_kwargs:
                         req_kwargs.pop("response_format", None)
                         req_kwargs.pop("temperature", None)
                         resp = self._client.chat.completions.create(**req_kwargs)
@@ -257,16 +341,84 @@ class OpenAILLMClient(LLMClient):
 
                 usage = getattr(resp, "usage", None)
                 raw_out = resp.choices[0].message.content or "{}"
-                pt = int(getattr(usage, "prompt_tokens", 0) or (len(full_system) + len(user_prompt)) // 4)
+                pt = int(getattr(usage, "prompt_tokens", 0) or (len(system_prompt) + len(full_user)) // 4)
                 ct = int(getattr(usage, "completion_tokens", 0) or len(raw_out) // 4)
-                record_usage(provider_label, self._model, pt, ct, t0, status="success")
-                content = _extract_json(raw_out)
+                cache_hit = _extract_cache_hit_tokens(usage)
+                record_usage(
+                    provider_label,
+                    self._model,
+                    pt,
+                    ct,
+                    t0,
+                    status="success",
+                    cache_hit_tokens=cache_hit,
+                )
+                content = _extract_json_block(raw_out)
                 return response_model.model_validate_json(content)
             except Exception as exc:  # noqa: BLE001
                 record_usage(provider_label, self._model, 0, 0, t0, status="error", error_message=str(exc))
                 raise
 
         return _retry_with_backoff(_call, self._max_retries)
+
+    async def agenerate_structured(
+        self,
+        system_prompt: str,
+        user_prompt: str,
+        response_model: Type[T],
+    ) -> T:
+        provider_label = "deepseek" if "deepseek" in (self._base_url or self._model).lower() else "openai"
+
+        async def _call():
+            t0 = time.perf_counter()
+            req_kwargs, full_user = self._build_structured_kwargs(
+                system_prompt, user_prompt, response_model
+            )
+            try:
+                try:
+                    resp = await self._async_client.chat.completions.create(**req_kwargs)
+                except Exception as exc:  # noqa: BLE001
+                    if self._fallback_model and _is_model_not_found_error(exc):
+                        logger.warning(
+                            "Async model '%s' unavailable (%s); falling back to '%s'.",
+                            self._model,
+                            exc,
+                            self._fallback_model,
+                        )
+                        self._model = self._fallback_model
+                        self._fallback_model = ""
+                        req_kwargs, full_user = self._build_structured_kwargs(
+                            system_prompt, user_prompt, response_model, model_override=self._model
+                        )
+                        resp = await self._async_client.chat.completions.create(**req_kwargs)
+                    elif "response_format" in req_kwargs or "temperature" in req_kwargs:
+                        req_kwargs.pop("response_format", None)
+                        req_kwargs.pop("temperature", None)
+                        resp = await self._async_client.chat.completions.create(**req_kwargs)
+                    else:
+                        raise exc
+
+                usage = getattr(resp, "usage", None)
+                raw_out = resp.choices[0].message.content or "{}"
+                pt = int(getattr(usage, "prompt_tokens", 0) or (len(system_prompt) + len(full_user)) // 4)
+                ct = int(getattr(usage, "completion_tokens", 0) or len(raw_out) // 4)
+                cache_hit = _extract_cache_hit_tokens(usage)
+                record_usage(
+                    provider_label,
+                    self._model,
+                    pt,
+                    ct,
+                    t0,
+                    status="success",
+                    cache_hit_tokens=cache_hit,
+                )
+                content = _extract_json_block(raw_out)
+                return response_model.model_validate_json(content)
+            except Exception as exc:  # noqa: BLE001
+                record_usage(provider_label, self._model, 0, 0, t0, status="error", error_message=str(exc))
+                raise
+
+        return await _aretry_with_backoff(_call, self._max_retries)
 
     def generate_text(self, system_prompt: str, user_prompt: str) -> str:
         def _call():
@@ -281,6 +433,20 @@ class OpenAILLMClient(LLMClient):
             return resp.choices[0].message.content or ""
 
         return _retry_with_backoff(_call, self._max_retries)
+
+    async def agenerate_text(self, system_prompt: str, user_prompt: str) -> str:
+        async def _call():
+            resp = await self._async_client.chat.completions.create(
+                model=self._model,
+                temperature=0.2,
+                messages=[
+                    {"role": "system", "content": system_prompt},
+                    {"role": "user", "content": user_prompt},
+                ],
+            )
+            return resp.choices[0].message.content or ""
+
+        return await _aretry_with_backoff(_call, self._max_retries)
 
 
 class OpenAIEmbeddingClient(EmbeddingClient):
@@ -350,36 +516,73 @@ class LocalEmbeddingClient(EmbeddingClient):
         return vecs
 
 
-def build_llm_client(settings: Settings) -> LLMClient:
+def _build_routed_llm_client(
+    settings: Settings,
+    tier: str,
+    temperature: float = 0.1,
+) -> tuple[LLMClient, str]:
     from app.llm.mock_client import MockLLMClient
 
     if settings.use_mock_llm or settings.llm_provider == "mock":
-        return MockLLMClient()
+        return MockLLMClient(), f"mock-{tier}"
+
+    target_model = settings.resolved_fast_model if tier == "fast" else settings.resolved_strong_model
+
     if settings.llm_provider == "deepseek":
         if not settings.deepseek_api_key:
             raise ValueError(
                 "DEEPSEEK_API_KEY is required when LLM_PROVIDER=deepseek and USE_MOCK_LLM=false."
             )
-        return OpenAILLMClient(
-            api_key=settings.deepseek_api_key,
-            model=settings.deepseek_model,
-            base_url=settings.deepseek_base_url,
-            max_retries=settings.max_retries,
+        fallback = settings.deepseek_model if tier == "fast" and target_model != settings.deepseek_model else ""
+        return (
+            OpenAILLMClient(
+                api_key=settings.deepseek_api_key,
+                model=target_model,
+                base_url=settings.deepseek_base_url,
+                max_retries=settings.max_retries,
+                temperature=temperature,
+                fallback_model=fallback,
+            ),
+            f"deepseek/{target_model}",
         )
     if settings.llm_provider == "gemini":
-        return GeminiLLMClient(
-            api_key=settings.gemini_api_key,
-            model=settings.gemini_model,
-            max_retries=settings.max_retries,
+        return (
+            GeminiLLMClient(
+                api_key=settings.gemini_api_key,
+                model=target_model,
+                max_retries=settings.max_retries,
+                temperature=temperature,
+            ),
+            f"gemini/{target_model}",
         )
     if settings.llm_provider == "openai":
-        return OpenAILLMClient(
-            api_key=settings.openai_api_key,
-            model=settings.openai_model,
-            base_url=settings.openai_base_url,
-            max_retries=settings.max_retries,
+        return (
+            OpenAILLMClient(
+                api_key=settings.openai_api_key,
+                model=target_model,
+                base_url=settings.openai_base_url,
+                max_retries=settings.max_retries,
+                temperature=temperature,
+            ),
+            f"openai/{target_model}",
         )
     raise ValueError(f"Unsupported LLM provider: {settings.llm_provider}")
+
+
+def build_fast_llm_client(settings: Settings) -> tuple[LLMClient, str]:
+    """Fast tier model (`LLM_FAST_MODEL`, default `deepseek-flash`) for extract, match, translate."""
+    return _build_routed_llm_client(settings, tier="fast", temperature=0.1)
+
+
+def build_strong_llm_client(settings: Settings) -> tuple[LLMClient, str]:
+    """Strong tier model (`LLM_STRONG_MODEL`, default `deepseek-chat`) for drafting & refining."""
+    return _build_routed_llm_client(settings, tier="strong", temperature=0.1)
+
+
+def build_llm_client(settings: Settings) -> LLMClient:
+    """Backward-compatible helper returning the strong LLM client."""
+    client, _ = build_strong_llm_client(settings)
+    return client
 
 
 def build_embedding_client(settings: Settings) -> EmbeddingClient:
@@ -429,7 +632,7 @@ def build_judge_client(settings: Settings) -> tuple[LLMClient, str]:
             provider = settings.llm_provider
 
     if provider == "deepseek" and settings.deepseek_api_key:
-        used_model = model if "deepseek" in model.lower() else settings.deepseek_model
+        used_model = model if "deepseek" in model.lower() else settings.resolved_strong_model
         return (
             OpenAILLMClient(
                 api_key=settings.deepseek_api_key,

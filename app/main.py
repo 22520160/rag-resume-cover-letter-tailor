@@ -38,6 +38,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["Server-Timing"],
 )
 
 
@@ -76,6 +77,9 @@ def health():
     return {
         "status": "ok",
         "llm_provider": container.settings.llm_provider,
+        "fast_model": container.fast_model_name,
+        "strong_model": container.strong_model_name,
+        "judge_model": container.judge_model_name,
         "embedding_provider": container.settings.embedding_provider,
         "storage_backend": container.settings.storage_backend,
         "use_mock_llm": container.settings.use_mock_llm,

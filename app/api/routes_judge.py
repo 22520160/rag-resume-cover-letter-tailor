@@ -1,8 +1,9 @@
+import asyncio
 from datetime import datetime, timezone
 import time
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
 
 from app.api.deps import AppContainer, get_container
@@ -11,8 +12,12 @@ from app.auth.deps import assert_session_access, get_current_user
 from app.export.assembler import assemble_structured_documents, sync_translation_cache
 from app.llm.mock_client import MockLLMClient
 from app.llm.usage_tracker import record_usage, usage_scope
-from app.pipeline.judge import evaluate_final_documents
-from app.pipeline.refiner import build_refiner_client, refine_documents_from_judge
+from app.pipeline.judge import aevaluate_both_documents, aevaluate_final_documents
+from app.pipeline.refiner import (
+    arefine_documents_from_judge,
+    auto_revise_if_needed,
+    build_refiner_client,
+)
 from app.schemas.auth import UserPublic
 from app.schemas.judge import (
     AssembledDocumentsResponse,
@@ -23,6 +28,7 @@ from app.schemas.judge import (
     JudgeReportsStore,
 )
 from app.schemas.verification import SessionState
+from app.utils.timing import StageTimer
 
 router = APIRouter(tags=["LLM-as-a-Judge"])
 
@@ -30,6 +36,12 @@ router = APIRouter(tags=["LLM-as-a-Judge"])
 class JudgeRequest(BaseModel):
     session_id: str
     target: Literal["cv", "cover_letter"] = "cv"
+    auto_revise: bool = False
+
+
+class JudgeBothRequest(BaseModel):
+    session_id: str
+    auto_revise: bool = False
 
 
 class RefineFromJudgeRequest(BaseModel):
@@ -48,46 +60,31 @@ class RevertSnapshotRequest(BaseModel):
     target: Literal["cv", "cover_letter"]
 
 
-def _run_judge(
-    req: JudgeRequest,
-    current_user: UserPublic,
-    container: AppContainer,
+def _stamp_and_apply_report(
+    state: SessionState,
+    report: JudgeReport,
+    target: Literal["cv", "cover_letter"],
+    now_iso: str,
 ) -> JudgeReport:
-    state = assert_session_access(
-        container.store.load_session(req.session_id), current_user, req.session_id
-    )
-    endpoint_name = "judge_cv" if req.target == "cv" else "judge_cover_letter"
-    t0 = time.perf_counter()
-    with usage_scope(endpoint_name, user_id=current_user.id, session_id=req.session_id):
-        report = evaluate_final_documents(
-            state=state,
-            judge_llm=container.judge_llm,
-            model_used=container.judge_model_name,
-            target=req.target,
-        )
-        if isinstance(container.judge_llm, MockLLMClient):
-            record_usage("mock", "mock-judge", 350, 120, t0, status="success")
-
-    now_iso = datetime.now(timezone.utc).isoformat()
     stamped_issues = [
         iss.model_copy(
             update={
-                "id": iss.id or f"{req.target}-{idx}",
+                "id": iss.id or f"{target}-{idx}",
                 "status": "open",
-                "target": req.target,
+                "target": target,
             }
         )
         for idx, iss in enumerate(report.issues)
     ]
     stamped_report = report.model_copy(
         update={
-            "target": req.target,
+            "target": target,
             "judged_at": now_iso,
             "stale": False,
             "issues": stamped_issues,
         }
     )
-    if req.target == "cv":
+    if target == "cv":
         state.judge_reports.cv = stamped_report
         prev_snap = state.previous_snapshots.cv
         if (
@@ -105,21 +102,141 @@ def _run_judge(
             and stamped_report.overall_score >= prev_snap.judge_report.overall_score
         ):
             state.previous_snapshots.cover_letter = None
-    container.store.save_session(state)
     return stamped_report
 
 
-def _run_refine(
+async def _run_judge_async(
+    req: JudgeRequest,
+    response: Response,
+    current_user: UserPublic,
+    container: AppContainer,
+) -> JudgeReport:
+    timer = StageTimer()
+    state = assert_session_access(
+        await asyncio.to_thread(container.store.load_session, req.session_id),
+        current_user,
+        req.session_id,
+    )
+    endpoint_name = "judge_cv" if req.target == "cv" else "judge_cover_letter"
+    t0 = time.perf_counter()
+    with usage_scope(endpoint_name, user_id=current_user.id, session_id=req.session_id):
+        with timer.stage("judge_ms"):
+            report = await aevaluate_final_documents(
+                state=state,
+                judge_llm=container.judge_llm,
+                model_used=container.judge_model_name,
+                target=req.target,
+            )
+            if isinstance(container.judge_llm, MockLLMClient):
+                record_usage("mock", "mock-judge", 350, 120, t0, status="success")
+
+    auto_rounds = 0
+    if req.auto_revise:
+        with usage_scope("refine_from_judge", user_id=current_user.id, session_id=req.session_id):
+            with timer.stage("revise_ms"):
+                report, auto_rounds = await auto_revise_if_needed(
+                    state=state,
+                    initial_report=report,
+                    refiner_llm=build_refiner_client(container.settings),
+                    judge_llm=container.judge_llm,
+                    judge_model_name=container.judge_model_name,
+                    target=req.target,
+                    threshold=container.settings.auto_revise_threshold,
+                    max_rounds=container.settings.auto_revise_max_rounds,
+                )
+        if auto_rounds > 0:
+            sync_translation_cache(state, invalidate_other=True)
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    stamped_report = _stamp_and_apply_report(state, report, req.target, now_iso)
+    await asyncio.to_thread(container.store.save_session, state)
+
+    response.headers["Server-Timing"] = timer.to_server_timing()
+    timer.log_summary(
+        "POST /api/judge",
+        session_id=req.session_id,
+        extra={"target": req.target, "auto_revise_rounds": auto_rounds},
+    )
+    return stamped_report
+
+
+async def _run_judge_both_async(
+    req: JudgeBothRequest,
+    response: Response,
+    current_user: UserPublic,
+    container: AppContainer,
+) -> JudgeReportsStore:
+    """Evaluate CV and Cover Letter IN PARALLEL via `asyncio.gather()`."""
+    timer = StageTimer()
+    state = assert_session_access(
+        await asyncio.to_thread(container.store.load_session, req.session_id),
+        current_user,
+        req.session_id,
+    )
+    t0 = time.perf_counter()
+    with usage_scope("judge_cv", user_id=current_user.id, session_id=req.session_id):
+        with timer.stage("judge_ms"):
+            cv_report, cl_report = await aevaluate_both_documents(
+                state=state,
+                judge_llm=container.judge_llm,
+                model_used=container.judge_model_name,
+            )
+            if isinstance(container.judge_llm, MockLLMClient):
+                record_usage("mock", "mock-judge", 350, 120, t0, status="success", endpoint_override="judge_cv")
+                record_usage("mock", "mock-judge", 350, 120, t0, status="success", endpoint_override="judge_cover_letter")
+
+    if req.auto_revise:
+        refiner_llm = build_refiner_client(container.settings)
+        with usage_scope("refine_from_judge", user_id=current_user.id, session_id=req.session_id):
+            with timer.stage("revise_ms"):
+                (cv_report, r_cv), (cl_report, r_cl) = await asyncio.gather(
+                    auto_revise_if_needed(
+                        state=state,
+                        initial_report=cv_report,
+                        refiner_llm=refiner_llm,
+                        judge_llm=container.judge_llm,
+                        judge_model_name=container.judge_model_name,
+                        target="cv",
+                        threshold=container.settings.auto_revise_threshold,
+                        max_rounds=container.settings.auto_revise_max_rounds,
+                    ),
+                    auto_revise_if_needed(
+                        state=state,
+                        initial_report=cl_report,
+                        refiner_llm=refiner_llm,
+                        judge_llm=container.judge_llm,
+                        judge_model_name=container.judge_model_name,
+                        target="cover_letter",
+                        threshold=container.settings.auto_revise_threshold,
+                        max_rounds=container.settings.auto_revise_max_rounds,
+                    ),
+                )
+        if r_cv > 0 or r_cl > 0:
+            sync_translation_cache(state, invalidate_other=True)
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    _stamp_and_apply_report(state, cv_report, "cv", now_iso)
+    _stamp_and_apply_report(state, cl_report, "cover_letter", now_iso)
+    await asyncio.to_thread(container.store.save_session, state)
+
+    response.headers["Server-Timing"] = timer.to_server_timing()
+    timer.log_summary("POST /api/judge/both", session_id=req.session_id)
+    return state.judge_reports
+
+
+async def _run_refine_async(
     req: RefineFromJudgeRequest,
+    response: Response,
     current_user: UserPublic,
     container: AppContainer,
 ) -> AssembledDocumentsResponse:
+    timer = StageTimer()
     state = assert_session_access(
-        container.store.load_session(req.session_id), current_user, req.session_id
+        await asyncio.to_thread(container.store.load_session, req.session_id),
+        current_user,
+        req.session_id,
     )
 
-    # Save pre-refinement snapshot ONLY when starting a new AI refine round
-    # (keep original snapshot intact across consecutive single-issue refines before re-judging)
     current_report = (
         state.judge_reports.cv if req.target == "cv" else state.judge_reports.cover_letter
     )
@@ -154,14 +271,15 @@ def _run_refine(
     refiner_llm = build_refiner_client(container.settings)
     t0 = time.perf_counter()
     with usage_scope("refine_from_judge", user_id=current_user.id, session_id=req.session_id):
-        refined_cv, refined_cl = refine_documents_from_judge(
-            state=state,
-            selected_issues=req.selected_issues,
-            refiner_llm=refiner_llm,
-            target=req.target,
-        )
-        if isinstance(refiner_llm, MockLLMClient):
-            record_usage("mock", "mock-refiner", 420, 220, t0, status="success")
+        with timer.stage("draft_ms"):
+            refined_cv, refined_cl = await arefine_documents_from_judge(
+                state=state,
+                selected_issues=req.selected_issues,
+                refiner_llm=refiner_llm,
+                target=req.target,
+            )
+            if isinstance(refiner_llm, MockLLMClient):
+                record_usage("mock", "mock-refiner", 420, 220, t0, status="success")
 
     selected_ids = {i.id for i in req.selected_issues if i.id}
     selected_excerpts = {i.excerpt.strip().lower() for i in req.selected_issues}
@@ -182,7 +300,10 @@ def _run_refine(
                     iss.status = "fixed"
 
     sync_translation_cache(state, invalidate_other=True)
-    container.store.save_session(state)
+    await asyncio.to_thread(container.store.save_session, state)
+
+    response.headers["Server-Timing"] = timer.to_server_timing()
+    timer.log_summary("POST /api/refine-from-judge", session_id=req.session_id, extra={"target": req.target})
     return assemble_structured_documents(state, compact=req.compact)
 
 
@@ -247,22 +368,35 @@ def _revert_snapshot(
 
 @router.post("/judge", response_model=JudgeReport)
 @router.post("/api/judge", response_model=JudgeReport)
-def judge_endpoint(
+async def judge_endpoint(
     req: JudgeRequest,
+    response: Response,
     current_user: UserPublic = Depends(get_current_user),
     container: AppContainer = Depends(get_container),
 ):
-    return _run_judge(req, current_user, container)
+    return await _run_judge_async(req, response, current_user, container)
+
+
+@router.post("/judge/both", response_model=JudgeReportsStore)
+@router.post("/api/judge/both", response_model=JudgeReportsStore)
+async def judge_both_endpoint(
+    req: JudgeBothRequest,
+    response: Response,
+    current_user: UserPublic = Depends(get_current_user),
+    container: AppContainer = Depends(get_container),
+):
+    return await _run_judge_both_async(req, response, current_user, container)
 
 
 @router.post("/refine-from-judge", response_model=AssembledDocumentsResponse)
 @router.post("/api/refine-from-judge", response_model=AssembledDocumentsResponse)
-def refine_endpoint(
+async def refine_endpoint(
     req: RefineFromJudgeRequest,
+    response: Response,
     current_user: UserPublic = Depends(get_current_user),
     container: AppContainer = Depends(get_container),
 ):
-    return _run_refine(req, current_user, container)
+    return await _run_refine_async(req, response, current_user, container)
 
 
 @router.patch("/sessions/{session_id}/judge-issues", response_model=JudgeReportsStore)
@@ -288,10 +422,13 @@ def revert_snapshot_endpoint(
 
 
 @router.post("/api/sessions/{session_id}/translate", response_model=AssembledDocumentsResponse)
-def translate_session_api_alias(
+async def translate_session_api_alias(
     session_id: str,
     payload: OutputLanguageUpdate,
+    response: Response,
     current_user: UserPublic = Depends(get_current_user),
     container: AppContainer = Depends(get_container),
 ):
-    return set_output_language_and_translate(session_id, payload, current_user, container)
+    return await set_output_language_and_translate(
+        session_id, payload, response, current_user, container
+    )

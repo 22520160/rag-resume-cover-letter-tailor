@@ -1,3 +1,4 @@
+import asyncio
 from datetime import datetime, timezone
 import time
 from typing import Literal, Optional
@@ -21,12 +22,11 @@ from app.export.markdown_exporter import ExportBlockedError, export_markdown_byt
 from app.export.pdf_exporter import export_pdf_bytes
 from app.llm.mock_client import MockLLMClient
 from app.llm.usage_tracker import record_usage, usage_scope
-from app.pipeline.refiner import build_refiner_client
 from app.pipeline.translator import (
+    atranslate_documents_preserving_facts,
     location_needs_translation,
     name_needs_translation,
     translate_contact_if_needed,
-    translate_documents_preserving_facts,
 )
 from app.schemas.auth import UserPublic
 from app.schemas.judge import (
@@ -36,6 +36,7 @@ from app.schemas.judge import (
     TranslationCacheEntry,
 )
 from app.schemas.verification import SessionState
+from app.utils.timing import StageTimer
 
 router = APIRouter(prefix="/sessions", tags=["Review & Export"])
 
@@ -157,17 +158,21 @@ def save_manual_assembled_document(
 
 @router.post("/{session_id}/language", response_model=AssembledDocumentsResponse)
 @router.post("/{session_id}/translate", response_model=AssembledDocumentsResponse)
-def set_output_language_and_translate(
+async def set_output_language_and_translate(
     session_id: str,
     payload: OutputLanguageUpdate,
+    response: Response,
     current_user: UserPublic = Depends(get_current_user),
     container: AppContainer = Depends(get_container),
 ):
     """Switch output language (auto | en | vi) with per-session dual-language cache (`translations`).
     - Cache HIT (when `translations[target_lang]` exists and `force=False`): 0 tokens, instant return.
-    - Cache MISS: translates CV & Cover Letter (including Name diacritics & Location), stores in cache, returns."""
+    - Cache MISS: translates CV & Cover Letter in parallel via `LLM_FAST_MODEL`, stores in cache, returns."""
+    timer = StageTimer()
     state = assert_session_access(
-        container.store.load_session(session_id), current_user, session_id
+        await asyncio.to_thread(container.store.load_session, session_id),
+        current_user,
+        session_id,
     )
 
     # Ensure the currently active language version is cached before switching away
@@ -186,7 +191,8 @@ def set_output_language_and_translate(
         if cached_base is not None:
             state.edited_documents.cv = cached_base.cv.model_copy(deep=True)
             state.edited_documents.cover_letter = cached_base.cover_letter.model_copy(deep=True)
-        container.store.save_session(state)
+        await asyncio.to_thread(container.store.save_session, state)
+        response.headers["Server-Timing"] = timer.to_server_timing()
         return assemble_structured_documents(
             state, compact=payload.compact, preserve_style=payload.preserve_style
         )
@@ -195,17 +201,16 @@ def set_output_language_and_translate(
     cached_target = state.translations.en if target_lang == "en" else state.translations.vi
 
     # CACHE HIT -> instant switch, 0 LLM calls, 0 tokens!
-    # (Auto-heal contact name/location once if cached entry still has untranslated address/diacritics)
     if cached_target is not None and not payload.force:
         cached_cv = cached_target.cv.model_copy(deep=True)
         cached_cl = cached_target.cover_letter.model_copy(deep=True)
         if location_needs_translation(cached_cv.contact.location, target_lang) or name_needs_translation(
             cached_cv.contact.full_name, target_lang
         ):
-            translator_llm = build_refiner_client(container.settings)
+            translator_llm = container.fast_llm
             with usage_scope("translate_document", user_id=current_user.id, session_id=session_id):
-                fixed_contact, fixed = translate_contact_if_needed(
-                    cached_cv.contact, state, target_lang, translator_llm
+                fixed_contact, fixed = await asyncio.to_thread(
+                    translate_contact_if_needed, cached_cv.contact, state, target_lang, translator_llm
                 )
             if fixed:
                 cached_cv = cached_cv.model_copy(update={"contact": fixed_contact})
@@ -240,22 +245,25 @@ def set_output_language_and_translate(
         state.output_language = target_lang
         state.edited_documents.cv = cached_cv
         state.edited_documents.cover_letter = cached_cl
-        container.store.save_session(state)
+        await asyncio.to_thread(container.store.save_session, state)
+        response.headers["Server-Timing"] = timer.to_server_timing()
+        timer.log_summary("POST /sessions/{id}/translate", session_id=session_id, extra={"cache_hit": True})
         return assemble_structured_documents(
             state, compact=payload.compact, preserve_style=payload.preserve_style
         )
 
-    # CACHE MISS -> translate once via LLM and store in `state.translations[target_lang]`
+    # CACHE MISS -> translate CV & Cover Letter in parallel via `LLM_FAST_MODEL`
     state.output_language = target_lang
-    translator_llm = build_refiner_client(container.settings)
+    translator_llm = container.fast_llm
     t0 = time.perf_counter()
     with usage_scope("translate_document", user_id=current_user.id, session_id=session_id):
-        new_cv, new_cl, changed = translate_documents_preserving_facts(
-            state=state,
-            target_lang=target_lang,
-            target=payload.target,
-            llm=translator_llm,
-        )
+        with timer.stage("translate_ms"):
+            new_cv, new_cl, changed = await atranslate_documents_preserving_facts(
+                state=state,
+                target_lang=target_lang,
+                target=payload.target,
+                llm=translator_llm,
+            )
         if changed and isinstance(translator_llm, MockLLMClient):
             record_usage("mock", "mock-translator", 300, 180, t0, status="success")
 
@@ -281,7 +289,9 @@ def set_output_language_and_translate(
     else:
         state.translations.vi = cache_entry
 
-    container.store.save_session(state)
+    await asyncio.to_thread(container.store.save_session, state)
+    response.headers["Server-Timing"] = timer.to_server_timing()
+    timer.log_summary("POST /sessions/{id}/translate", session_id=session_id, extra={"cache_hit": False})
     return final_assembled.model_copy(update={"translations": state.translations})
 
 

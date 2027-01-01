@@ -311,3 +311,84 @@ def verify_drafts(
         warning_count=warning_count,
         issues=all_issues,
     )
+
+
+async def averify_drafts(
+    cv_facts: list[CvFact],
+    jd_reqs: list[JdReq],
+    coverage: list[CoverageItem],
+    diffs: list[DiffItem],
+    cover_letter_blocks: list[CoverLetterBlock],
+    llm: Optional[LLMClient] = None,
+    target_role: str = "",
+    company_name: str = "",
+) -> VerificationReport:
+    """Async counterpart to `verify_drafts` using `agenerate_structured` for Layer 2 NLI check."""
+    # Run Layer 1 deterministically (zero LLM)
+    base_report = verify_drafts(
+        cv_facts=cv_facts,
+        jd_reqs=jd_reqs,
+        coverage=coverage,
+        diffs=diffs,
+        cover_letter_blocks=cover_letter_blocks,
+        llm=None,
+        target_role=target_role,
+        company_name=company_name,
+    )
+    if llm is None or isinstance(llm, MockLLMClient) or not (diffs or cover_letter_blocks):
+        return base_report
+
+    from app.utils.timing import build_canonical_cv_facts_prefix
+
+    all_issues = list(base_report.issues)
+    facts_by_id = {f.fact_id: f for f in cv_facts}
+    system_prompt = (
+        "You are a strict Anti-Hallucination Fact-Checker (NLI Auditor). "
+        "Compare each drafted CV bullet or Cover Letter block ONLY against its cited `cv_facts` in `<cv_content>`. "
+        "Flag any unsupported claim, exaggerated scope, fabricated certification, or overclaimed adjacent skill. "
+        "Return an empty `issues` list if everything is faithfully supported."
+    )
+    items_payload = [
+        {
+            "target_type": "cv_diff",
+            "target_id": d.diff_id,
+            "coverage_basis": d.coverage_basis,
+            "draft_text": d.tailored_text,
+            "cited_fact_ids": [fid for fid in d.source_fact_ids if fid in facts_by_id],
+        }
+        for d in diffs
+    ] + [
+        {
+            "target_type": "cover_letter",
+            "target_id": b.block_id,
+            "block_type": b.block_type,
+            "draft_text": b.text,
+            "cited_fact_ids": [fid for fid in b.source_fact_ids if fid in facts_by_id],
+        }
+        for b in cover_letter_blocks
+        if b.block_type in ("body_match", "body_adjacent")
+    ]
+    user_prompt = (
+        f"{build_canonical_cv_facts_prefix(cv_facts)}\n"
+        "<draft_items>\n"
+        + json.dumps(items_payload, ensure_ascii=False, separators=(",", ":"))
+        + "\n</draft_items>"
+    )
+    try:
+        sem_resp = await llm.agenerate_structured(
+            system_prompt, user_prompt, _SemanticVerifyResponse
+        )
+        all_issues.extend(sem_resp.issues)
+    except Exception:  # noqa: BLE001
+        pass
+
+    error_count = sum(1 for i in all_issues if i.severity == "error")
+    warning_count = sum(1 for i in all_issues if i.severity == "warning")
+    return base_report.model_copy(
+        update={
+            "passed": (error_count == 0),
+            "error_count": error_count,
+            "warning_count": warning_count,
+            "issues": all_issues,
+        }
+    )

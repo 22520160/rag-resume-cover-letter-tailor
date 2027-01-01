@@ -510,3 +510,27 @@ def translate_documents_preserving_facts(
             )
 
     return new_cv, new_cl, changed
+
+
+async def atranslate_documents_preserving_facts(
+    state: SessionState,
+    target_lang: Literal["en", "vi"],
+    target: Literal["cv", "cover_letter", "both"],
+    llm: Optional[LLMClient],
+) -> tuple[Optional[AssembledCv], Optional[AssembledCoverLetter], bool]:
+    """Async parallel translator: translates CV and Cover Letter concurrently via `asyncio.gather()`
+    when `target == 'both'` using the fast tier model."""
+    import asyncio
+
+    if target != "both":
+        return await asyncio.to_thread(
+            translate_documents_preserving_facts, state, target_lang, target, llm
+        )
+
+    (cv_only, _, cv_changed), (_, cl_only, cl_changed) = await asyncio.gather(
+        asyncio.to_thread(translate_documents_preserving_facts, state, target_lang, "cv", llm),
+        asyncio.to_thread(
+            translate_documents_preserving_facts, state, target_lang, "cover_letter", llm
+        ),
+    )
+    return cv_only, cl_only, (cv_changed or cl_changed)

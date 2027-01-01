@@ -11,11 +11,13 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    # LLM settings
+    # LLM settings & Model Routing
     llm_provider: Literal["deepseek", "gemini", "openai", "mock"] = "deepseek"
     deepseek_api_key: str = ""
     deepseek_model: str = "deepseek-chat"
     deepseek_base_url: str = "https://api.deepseek.com"
+    llm_fast_model: str = "deepseek-flash"
+    llm_strong_model: str = "deepseek-chat"
 
     gemini_api_key: str = ""
     gemini_model: str = "gemini-2.5-flash"
@@ -32,6 +34,10 @@ class Settings(BaseSettings):
     # LLM-as-a-Judge settings (separate model to reduce self-preference bias, temperature=0)
     judge_provider: Literal["auto", "deepseek", "gemini", "openai", "mock"] = "auto"
     judge_model: str = "deepseek-reasoner"
+
+    # Auto-revise guardrails (max 1 round, only when Judge score < 8.0)
+    auto_revise_max_rounds: int = 1
+    auto_revise_threshold: float = 8.0
 
     use_mock_llm: bool = False
 
@@ -60,6 +66,26 @@ class Settings(BaseSettings):
     google_client_secret: str = ""
     google_redirect_uri: str = "http://127.0.0.1:8001/api/auth/google/callback"
     admin_emails: str = ""
+
+    @property
+    def resolved_fast_model(self) -> str:
+        if self.llm_provider == "deepseek":
+            return self.llm_fast_model.strip() or self.deepseek_model or "deepseek-flash"
+        if self.llm_provider == "gemini":
+            return self.llm_fast_model.strip() if "gemini" in self.llm_fast_model.lower() else self.gemini_model
+        if self.llm_provider == "openai":
+            return self.llm_fast_model.strip() if self.llm_fast_model.strip() and "deepseek" not in self.llm_fast_model.lower() else self.openai_model
+        return "mock-fast"
+
+    @property
+    def resolved_strong_model(self) -> str:
+        if self.llm_provider == "deepseek":
+            return self.llm_strong_model.strip() or self.deepseek_model or "deepseek-chat"
+        if self.llm_provider == "gemini":
+            return self.llm_strong_model.strip() if "gemini" in self.llm_strong_model.lower() else self.gemini_model
+        if self.llm_provider == "openai":
+            return self.llm_strong_model.strip() if self.llm_strong_model.strip() and "deepseek" not in self.llm_strong_model.lower() else self.openai_model
+        return "mock-strong"
 
     @property
     def admin_email_set(self) -> set[str]:

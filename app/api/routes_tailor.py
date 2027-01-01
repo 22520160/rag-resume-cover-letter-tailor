@@ -1,17 +1,19 @@
+import asyncio
 from typing import Literal, Optional
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Query
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Response
 from pydantic import BaseModel
 
 from app.api.deps import AppContainer, get_container
 from app.auth.deps import assert_session_access, get_current_user
 from app.export.assembler import sync_translation_cache
 from app.llm.usage_tracker import usage_scope
-from app.pipeline.coverage import analyze_coverage
-from app.pipeline.drafter import generate_drafts
-from app.pipeline.verifier import verify_drafts
+from app.pipeline.coverage import aanalyze_coverage
+from app.pipeline.drafter import agenerate_drafts
+from app.pipeline.verifier import averify_drafts
 from app.schemas.auth import UserPublic
 from app.schemas.verification import SessionState, SessionSummary
+from app.utils.timing import StageTimer
 
 router = APIRouter(prefix="/sessions", tags=["Tailoring Pipeline"])
 
@@ -55,62 +57,79 @@ def delete_session(
 
 
 @router.post("/{session_id}/analyze", response_model=SessionState)
-def run_coverage_analysis(
+async def run_coverage_analysis(
     session_id: str,
+    response: Response,
     current_user: UserPublic = Depends(get_current_user),
     container: AppContainer = Depends(get_container),
 ):
+    timer = StageTimer()
     state = assert_session_access(
-        container.store.load_session(session_id), current_user, session_id
+        await asyncio.to_thread(container.store.load_session, session_id),
+        current_user,
+        session_id,
     )
     if not state.cv_facts or not state.jd_reqs:
-        raise HTTPException(status_code=400, detail="Both CV and JD must be ingested before analysis.")
+        raise HTTPException(
+            status_code=400, detail="Both CV and JD must be ingested before analysis."
+        )
 
     with usage_scope("parse_jd", user_id=current_user.id, session_id=session_id):
-        state.coverage = analyze_coverage(
-            session_id=session_id,
-            jd_reqs=state.jd_reqs,
-            cv_facts=state.cv_facts,
-            retriever=container.retriever,
-            llm=container.llm,
-        )
-    container.store.save_session(state)
-    return state
-
-
-@router.post("/{session_id}/draft", response_model=SessionState)
-def run_drafting_and_verify(
-    session_id: str,
-    options: Optional[DraftOptionsRequest] = Body(default=None),
-    current_user: UserPublic = Depends(get_current_user),
-    container: AppContainer = Depends(get_container),
-):
-    state = assert_session_access(
-        container.store.load_session(session_id), current_user, session_id
-    )
-    if options is not None and options.output_language is not None:
-        state.output_language = options.output_language
-    if not state.coverage:
-        with usage_scope("parse_jd", user_id=current_user.id, session_id=session_id):
-            state.coverage = analyze_coverage(
+        with timer.stage("match_ms"):
+            state.coverage = await aanalyze_coverage(
                 session_id=session_id,
                 jd_reqs=state.jd_reqs,
                 cv_facts=state.cv_facts,
                 retriever=container.retriever,
-                llm=container.llm,
+                llm=container.fast_llm,
             )
+    await asyncio.to_thread(container.store.save_session, state)
+
+    response.headers["Server-Timing"] = timer.to_server_timing()
+    timer.log_summary("POST /sessions/{id}/analyze", session_id=session_id)
+    return state
+
+
+@router.post("/{session_id}/draft", response_model=SessionState)
+async def run_drafting_and_verify(
+    session_id: str,
+    response: Response,
+    options: Optional[DraftOptionsRequest] = Body(default=None),
+    current_user: UserPublic = Depends(get_current_user),
+    container: AppContainer = Depends(get_container),
+):
+    timer = StageTimer()
+    state = assert_session_access(
+        await asyncio.to_thread(container.store.load_session, session_id),
+        current_user,
+        session_id,
+    )
+    if options is not None and options.output_language is not None:
+        state.output_language = options.output_language
+
+    if not state.coverage:
+        with usage_scope("parse_jd", user_id=current_user.id, session_id=session_id):
+            with timer.stage("match_ms"):
+                state.coverage = await aanalyze_coverage(
+                    session_id=session_id,
+                    jd_reqs=state.jd_reqs,
+                    cv_facts=state.cv_facts,
+                    retriever=container.retriever,
+                    llm=container.fast_llm,
+                )
 
     with usage_scope("tailor_cv", user_id=current_user.id, session_id=session_id):
-        diffs, blocks = generate_drafts(
-            candidate_name=state.candidate_name,
-            target_role=state.target_role,
-            company_name=state.company_name,
-            cv_facts=state.cv_facts,
-            jd_reqs=state.jd_reqs,
-            coverage=state.coverage,
-            llm=container.llm,
-            output_language=state.output_language,
-        )
+        with timer.stage("draft_ms"):
+            diffs, blocks = await agenerate_drafts(
+                candidate_name=state.candidate_name,
+                target_role=state.target_role,
+                company_name=state.company_name,
+                cv_facts=state.cv_facts,
+                jd_reqs=state.jd_reqs,
+                coverage=state.coverage,
+                llm=container.strong_llm,
+                output_language=state.output_language,
+            )
 
     state.diffs = diffs
     state.cover_letter_blocks = blocks
@@ -124,40 +143,60 @@ def run_drafting_and_verify(
         state.judge_reports.cover_letter.stale = True
 
     with usage_scope("cover_letter", user_id=current_user.id, session_id=session_id):
-        state.verification_report = verify_drafts(
-            cv_facts=state.cv_facts,
-            jd_reqs=state.jd_reqs,
-            coverage=state.coverage,
-            diffs=state.diffs,
-            cover_letter_blocks=state.cover_letter_blocks,
-            llm=container.llm,
-            target_role=state.target_role,
-            company_name=state.company_name,
-        )
+        with timer.stage("verify_ms"):
+            state.verification_report = await averify_drafts(
+                cv_facts=state.cv_facts,
+                jd_reqs=state.jd_reqs,
+                coverage=state.coverage,
+                diffs=state.diffs,
+                cover_letter_blocks=state.cover_letter_blocks,
+                llm=container.fast_llm,
+                target_role=state.target_role,
+                company_name=state.company_name,
+            )
+
     sync_translation_cache(state, invalidate_other=False)
-    container.store.save_session(state)
+    await asyncio.to_thread(container.store.save_session, state)
+
+    response.headers["Server-Timing"] = timer.to_server_timing()
+    timer.log_summary(
+        "POST /sessions/{id}/draft",
+        session_id=session_id,
+        extra={
+            "fast_model": container.fast_model_name,
+            "strong_model": container.strong_model_name,
+        },
+    )
     return state
 
 
 @router.post("/{session_id}/verify", response_model=SessionState)
-def run_verify(
+async def run_verify(
     session_id: str,
+    response: Response,
     current_user: UserPublic = Depends(get_current_user),
     container: AppContainer = Depends(get_container),
 ):
+    timer = StageTimer()
     state = assert_session_access(
-        container.store.load_session(session_id), current_user, session_id
+        await asyncio.to_thread(container.store.load_session, session_id),
+        current_user,
+        session_id,
     )
     with usage_scope("tailor_cv", user_id=current_user.id, session_id=session_id):
-        state.verification_report = verify_drafts(
-            cv_facts=state.cv_facts,
-            jd_reqs=state.jd_reqs,
-            coverage=state.coverage,
-            diffs=state.diffs,
-            cover_letter_blocks=state.cover_letter_blocks,
-            llm=container.llm,
-            target_role=state.target_role,
-            company_name=state.company_name,
-        )
-    container.store.save_session(state)
+        with timer.stage("verify_ms"):
+            state.verification_report = await averify_drafts(
+                cv_facts=state.cv_facts,
+                jd_reqs=state.jd_reqs,
+                coverage=state.coverage,
+                diffs=state.diffs,
+                cover_letter_blocks=state.cover_letter_blocks,
+                llm=container.fast_llm,
+                target_role=state.target_role,
+                company_name=state.company_name,
+            )
+    await asyncio.to_thread(container.store.save_session, state)
+
+    response.headers["Server-Timing"] = timer.to_server_timing()
+    timer.log_summary("POST /sessions/{id}/verify", session_id=session_id)
     return state
