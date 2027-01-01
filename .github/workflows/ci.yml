@@ -167,7 +167,17 @@ jobs:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-        run: npx --yes vercel@latest build --prod --token="$VERCEL_TOKEN"
+          VITE_API_BASE_URL: https://grounded-cv-jd-tailor-api.onrender.com
+        run: |
+          # Keep VITE_API_BASE_URL consistent in any pulled env file (pulled value must not override it)
+          for f in .vercel/.env.production.local frontend/.vercel/.env.production.local; do
+            if [ -f "$f" ]; then
+              sed -i '/^VITE_API_BASE_URL=/d' "$f"
+              echo "VITE_API_BASE_URL=\"$VITE_API_BASE_URL\"" >> "$f"
+              echo "Pinned VITE_API_BASE_URL in $f"
+            fi
+          done
+          npx --yes vercel@latest build --prod --token="$VERCEL_TOKEN"
 
       - name: Deploy prebuilt frontend to Vercel
         env:
