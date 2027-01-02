@@ -52,6 +52,8 @@ class _DelayedRecordingAsyncLLM(LLMClient):
         self.delay_s = delay_s
         self.judge_score = judge_score
         self.calls: list[dict[str, Any]] = []
+        self.in_flight = 0
+        self.max_in_flight = 0
 
     def generate_structured(
         self, system_prompt: str, user_prompt: str, response_model: Type[T]
@@ -66,7 +68,12 @@ class _DelayedRecordingAsyncLLM(LLMClient):
     async def agenerate_structured(
         self, system_prompt: str, user_prompt: str, response_model: Type[T]
     ) -> T:
-        await asyncio.sleep(self.delay_s)
+        self.in_flight += 1
+        self.max_in_flight = max(self.max_in_flight, self.in_flight)
+        try:
+            await asyncio.sleep(self.delay_s)
+        finally:
+            self.in_flight -= 1
         return self._build_response(system_prompt, user_prompt, response_model)
 
     def _build_response(
@@ -319,14 +326,17 @@ def test_parallel_extract_draft_and_judge_via_asyncio_gather():
 
     async def _run_all():
         # 1. Parallel CV + JD extraction
+        llm.max_in_flight = 0
         t0 = time.perf_counter()
         cv_res, jd_res = await asyncio.gather(
             aextract_cv_facts(state.raw_cv, llm=llm, use_llm=True),
             aextract_jd_reqs(state.raw_jd, llm=llm, use_llm=True),
         )
         extract_elapsed = time.perf_counter() - t0
+        extract_conc = llm.max_in_flight
 
         # 2. Parallel Tailored CV + Cover Letter drafting
+        llm.max_in_flight = 0
         t1 = time.perf_counter()
         diffs, blocks = await agenerate_drafts(
             candidate_name=state.candidate_name,
@@ -339,20 +349,53 @@ def test_parallel_extract_draft_and_judge_via_asyncio_gather():
             output_language="en",
         )
         draft_elapsed = time.perf_counter() - t1
+        draft_conc = llm.max_in_flight
 
         # 3. Parallel Judge CV + Judge Cover Letter
+        llm.max_in_flight = 0
         t2 = time.perf_counter()
         cv_rep, cl_rep = await aevaluate_both_documents(state, llm, "deepseek/deepseek-reasoner")
         judge_elapsed = time.perf_counter() - t2
+        judge_conc = llm.max_in_flight
 
-        return extract_elapsed, draft_elapsed, judge_elapsed, cv_res, jd_res, diffs, blocks, cv_rep, cl_rep
+        return (
+            extract_elapsed,
+            draft_elapsed,
+            judge_elapsed,
+            extract_conc,
+            draft_conc,
+            judge_conc,
+            cv_res,
+            jd_res,
+            diffs,
+            blocks,
+            cv_rep,
+            cl_rep,
+        )
 
-    extract_el, draft_el, judge_el, cv_res, jd_res, diffs, blocks, cv_rep, cl_rep = asyncio.run(_run_all())
+    (
+        extract_el,
+        draft_el,
+        judge_el,
+        extract_conc,
+        draft_conc,
+        judge_conc,
+        cv_res,
+        jd_res,
+        diffs,
+        blocks,
+        cv_rep,
+        cl_rep,
+    ) = asyncio.run(_run_all())
 
-    # Each pair of 0.14s calls MUST complete well below 2x sequential (0.28s)
-    assert extract_el < 0.25, f"Expected parallel extract < 0.25s, got {extract_el:.3f}s"
-    assert draft_el < 0.25, f"Expected parallel draft < 0.25s, got {draft_el:.3f}s"
-    assert judge_el < 0.25, f"Expected parallel judge < 0.25s, got {judge_el:.3f}s"
+    # Deterministic proof that each pair overlapped concurrently (no CI timer jitter flake)
+    assert extract_conc == 2, f"Expected 2 concurrent extract calls, got {extract_conc}"
+    assert draft_conc == 2, f"Expected 2 concurrent draft calls, got {draft_conc}"
+    assert judge_conc == 2, f"Expected 2 concurrent judge calls, got {judge_conc}"
+    # Sanity upper bound to catch gross stalls without flaking on shared CI runners
+    assert extract_el < 1.0, f"Expected parallel extract < 1.0s, got {extract_el:.3f}s"
+    assert draft_el < 1.0, f"Expected parallel draft < 1.0s, got {draft_el:.3f}s"
+    assert judge_el < 1.0, f"Expected parallel judge < 1.0s, got {judge_el:.3f}s"
 
     # Grounding invariants preserved: disallowed req_id R999 stripped, missing R002 excluded
     assert len(cv_res[1]) == 1 and len(jd_res[2]) == 1

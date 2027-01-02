@@ -1,0 +1,83 @@
+# ==============================================================================
+# .geminiignore — Context Window & Token FinOps for grounded-cv-jd-tailor
+# Keeps source code, tests, docs, JSON eval datasets, and config templates
+# visible while excluding dependencies, build outputs, caches, secrets,
+# local DBs, and heavy binary assets.
+# ==============================================================================
+
+# 1. OS & IDE Noise
+.DS_Store
+Thumbs.db
+Desktop.ini
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/launch.json
+.idea/
+*.iml
+.history/
+
+# 2. Dependencies, Virtualenvs & Lockfiles
+.venv/
+venv/
+frontend/node_modules/
+node_modules/
+frontend/package-lock.json
+package-lock.json
+
+# 3. Secrets & Local Environment Files (keep templates visible)
+.env
+.env.*
+frontend/.env
+frontend/.env.*
+!.env.example
+!frontend/.env.example
+
+# 4. Build Outputs & Deployment Tool Metadata
+frontend/dist/
+dist/
+build/
+.vercel/
+frontend/.vercel/
+
+# 5. Caches & Compiled Python / TypeScript Artifacts
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.vite/
+frontend/.vite/
+*.tsbuildinfo
+
+# 6. Local Databases, Runtime Data & Logs
+data/
+*.db
+*.sqlite
+*.sqlite3
+*.log
+
+# 7. Binary Documents, Media & Archives (prevents multimodal/binary bloat,
+#    including large local PDFs such as root azure-databricks.pdf)
+*.pdf
+*.docx
+*.doc
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.webp
+*.ico
+*.mp4
+*.mp3
+*.zip
+*.tar.gz
+*.woff
+*.woff2
+*.ttf
+*.exe
+*.dll
+*.so
+*.dylib
+*.js.map
+*.css.map
