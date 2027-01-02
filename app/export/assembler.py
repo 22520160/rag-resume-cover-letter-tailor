@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 import html
 import re
 from typing import Literal, Optional
+import unicodedata
 
 from app.schemas.judge import (
     AssembledBullet,
@@ -281,6 +282,89 @@ def build_cover_letter_markdown(
     return "\n".join(lines).strip() + "\n"
 
 
+_DUPLICATE_CONTACT_LABEL_RE = re.compile(
+    r"^(?:candidate(?:'s)?\s+(?:full\s+)?name|full\s*name|name|"
+    r"họ\s*(?:và\s*)?tên(?:\s+ứng\s*viên)?|"
+    r"phone(?:\s*number)?|tel(?:ephone)?|mobile|sđt|số\s*điện\s*thoại|"
+    r"email(?:\s*address)?|địa\s*chỉ\s*email|"
+    r"address|location|địa\s*chỉ|"
+    r"(?:github|linkedin|gitlab|portfolio)(?:\s+profile)?(?:\s*(?:url|link))?|"
+    r"(?:đường\s*dẫn|liên\s*kết)(?:\s*hồ\s*sơ)?\s*(?:github|linkedin|gitlab|portfolio))\s*[:\-–]",
+    re.IGNORECASE,
+)
+
+
+def _fold_ascii_lower(text: str) -> str:
+    replaced = (text or "").replace("Đ", "D").replace("đ", "d")
+    decomposed = unicodedata.normalize("NFD", replaced)
+    return "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn").lower().strip()
+
+
+def is_duplicate_contact_bullet(text: str, contact: CandidateContact, section: str) -> bool:
+    """Detect bullets in `other`/`summary` that merely repeat header contact details
+    (name, phone, email, address, GitHub/LinkedIn URL) so they are never duplicated."""
+    if section not in ("other", "summary"):
+        return False
+    raw = (text or "").strip()
+    if not raw or len(raw) > 160:
+        return False
+    if _DUPLICATE_CONTACT_LABEL_RE.match(raw):
+        return True
+
+    folded = _fold_ascii_lower(raw).rstrip(".")
+    digits_raw = re.sub(r"\D", "", raw)
+    contact_hits = 0
+    residual = folded
+
+    name_fold = _fold_ascii_lower(contact.full_name)
+    if name_fold and len(name_fold) >= 3 and name_fold in residual:
+        contact_hits += 1
+        residual = residual.replace(name_fold, " ")
+
+    if contact.email and contact.email.lower() in residual:
+        contact_hits += 1
+        residual = residual.replace(contact.email.lower(), " ")
+
+    if contact.phone:
+        phone_digits = re.sub(r"\D", "", contact.phone)
+        if len(phone_digits) >= 8 and phone_digits in digits_raw:
+            contact_hits += 1
+            residual = re.sub(r"[\d\s\-().+]{8,}", " ", residual)
+
+    for link in contact.links or []:
+        lf = link.lower().rstrip("/")
+        if lf and lf in residual:
+            contact_hits += 1
+            residual = residual.replace(lf, " ")
+
+    loc_fold = _fold_ascii_lower(contact.location or "")
+    if loc_fold and len(loc_fold) >= 4 and loc_fold in residual:
+        contact_hits += 1
+        residual = residual.replace(loc_fold, " ")
+
+    if contact_hits > 0:
+        rem_words = re.findall(r"[a-z0-9]+", residual)
+        if len(rem_words) <= 4:
+            return True
+    return False
+
+
+def _strip_duplicate_contact_sections(
+    sections: list[AssembledSection],
+    contact: CandidateContact,
+) -> list[AssembledSection]:
+    cleaned_sections: list[AssembledSection] = []
+    for sec in sections:
+        kept = [
+            b
+            for b in sec.bullets
+            if not is_duplicate_contact_bullet(b.text, contact, sec.section)
+        ]
+        if kept:
+            cleaned_sections.append(sec.model_copy(update={"bullets": kept}))
+    return cleaned_sections
+
+
 def _ordered_section_keys(style: Optional[OriginalCvStyle], preserve_style: bool) -> list[str]:
     if preserve_style and style and style.section_order:
         seen = []
@@ -324,7 +408,12 @@ def assemble_structured_documents(
             )
             for sec in state.edited_documents.cv.sections
         ]
-        edited_cv_norm = state.edited_documents.cv.model_copy(update={"sections": remapped_sections})
+        active_contact = state.edited_documents.cv.contact or contact
+        cleaned_sections = _strip_duplicate_contact_sections(remapped_sections, active_contact)
+        # Also check against original raw contact (in case edited contact was translated)
+        if active_contact != contact:
+            cleaned_sections = _strip_duplicate_contact_sections(cleaned_sections, contact)
+        edited_cv_norm = state.edited_documents.cv.model_copy(update={"sections": cleaned_sections})
         assembled_cv = edited_cv_norm.model_copy(
             update={"markdown": build_cv_markdown(edited_cv_norm)}
         )
@@ -343,6 +432,8 @@ def assemble_structured_documents(
             for f in facts:
                 acc = accepted_diff_by_fact.get(f.fact_id)
                 text = acc.tailored_text if acc else f.content
+                if is_duplicate_contact_bullet(text, contact, sec_key):
+                    continue
                 bullets.append(
                     AssembledBullet(
                         fact_id=f.fact_id,
@@ -353,13 +444,14 @@ def assemble_structured_documents(
                         diff_id=acc.diff_id if acc else None,
                     )
                 )
-            sections.append(
-                AssembledSection(
-                    section=sec_key,
-                    title=section_titles.get(sec_key, sec_key.title()),
-                    bullets=bullets,
+            if bullets:
+                sections.append(
+                    AssembledSection(
+                        section=sec_key,
+                        title=section_titles.get(sec_key, sec_key.title()),
+                        bullets=bullets,
+                    )
                 )
-            )
 
         assembled_cv = AssembledCv(contact=contact, sections=sections, markdown="")
         assembled_cv = assembled_cv.model_copy(update={"markdown": build_cv_markdown(assembled_cv)})

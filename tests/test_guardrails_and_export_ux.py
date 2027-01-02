@@ -422,3 +422,44 @@ def test_cover_letter_draft_preview_judge_and_export_when_zero_accepted(
 def test_judge_system_prompt_enforces_readonly():
     assert "CHẾ ĐỘ CHỈ ĐỌC (READ-ONLY)" in JUDGE_SHARED_SYSTEM_PROMPT
     assert "CHỈ được phép đọc và chấm điểm" in JUDGE_SHARED_SYSTEM_PROMPT
+
+
+def test_duplicate_contact_other_section_is_stripped_from_cv(test_client: TestClient):
+    from app.schemas.facts import CvFact
+
+    r = test_client.post(
+        "/ingest/pair",
+        json={"raw_cv": ENGLISH_CV_VI_NAME, "raw_jd": SAMPLE_JD_EN},
+    )
+    assert r.status_code == 200
+    sid = r.json()["session_id"]
+
+    container = get_container()
+    state = container.store.load_session(sid)
+    assert state is not None
+    # Simulate LLM-extracted duplicate contact facts under `section="other"` + 1 genuine non-contact `other` fact
+    dup_facts = [
+        CvFact(fact_id="F090", section="other", content="Họ và tên ứng viên: Phạm Lê Chuẩn."),
+        CvFact(fact_id="F091", section="other", content="Số điện thoại: 0911060430."),
+        CvFact(fact_id="F092", section="other", content="Địa chỉ email: lechuanpham@gmail.com."),
+        CvFact(fact_id="F093", section="other", content="Đường dẫn hồ sơ GitHub: https://github.com/22520160."),
+        CvFact(fact_id="F094", section="other", content="Địa chỉ: Phường Thạnh Mỹ Tây, TP. Hồ Chí Minh."),
+    ]
+    state.cv_facts.extend(dup_facts)
+    container.store.save_session(state)
+
+    asm = assemble_structured_documents(state)
+    section_keys = [s.section for s in asm.cv.sections]
+    assert "other" not in section_keys
+    assert "THÔNG TIN THÊM" not in asm.cv_html.upper()
+    assert "ADDITIONAL" not in asm.cv_html.upper()
+
+    # Also verify a genuine non-contact `other` fact IS preserved
+    state.cv_facts.append(
+        CvFact(fact_id="F095", section="other", content="Hoạt động ngoại khóa: Mentor câu lạc bộ Python tại UIT.")
+    )
+    asm2 = assemble_structured_documents(state)
+    other_sec = next((s for s in asm2.cv.sections if s.section == "other"), None)
+    assert other_sec is not None
+    assert len(other_sec.bullets) == 1
+    assert "Mentor câu lạc bộ Python" in other_sec.bullets[0].text

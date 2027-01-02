@@ -1,6 +1,7 @@
 from collections import defaultdict
 from typing import Tuple
 
+from app.export.assembler import extract_candidate_contact, is_duplicate_contact_bullet
 from app.schemas.verification import SessionState
 
 
@@ -55,23 +56,29 @@ def assemble_approved_documents(
     for fact in state.cv_facts:
         grouped[fact.section].append(fact)
 
+    contact = extract_candidate_contact(state.raw_cv, state.candidate_name)
     cv_lines: list[str] = [f"# {state.candidate_name}", ""]
     for sec in sections_order:
         facts = grouped.get(sec)
         if not facts:
             continue
-        cv_lines.append(f"## {sec.title()}")
+        sec_lines: list[str] = []
         last_role = None
         for f in facts:
+            text = accepted_by_fact.get(f.fact_id, f.content)
+            if is_duplicate_contact_bullet(text, contact, sec):
+                continue
             role_header = f.role
             if role_header and f.period:
                 role_header = f"{role_header} ({f.period})"
             if role_header and role_header != last_role:
-                cv_lines.append(f"### {role_header}")
+                sec_lines.append(f"### {role_header}")
                 last_role = role_header
-            text = accepted_by_fact.get(f.fact_id, f.content)
-            cv_lines.append(f"- {text}")
-        cv_lines.append("")
+            sec_lines.append(f"- {text}")
+        if sec_lines:
+            cv_lines.append(f"## {sec.title()}")
+            cv_lines.extend(sec_lines)
+            cv_lines.append("")
 
     # Assemble Cover Letter from accepted blocks ONLY
     cl_lines: list[str] = [
