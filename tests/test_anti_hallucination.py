@@ -17,7 +17,12 @@ from app.llm.mock_client import MockEmbeddingClient
 from app.main import app
 from app.pipeline.coverage import _CoverageBatchResponse, aanalyze_coverage
 from app.pipeline.drafter import _CoverLetterResponse, _CvDiffsResponse, agenerate_drafts
-from app.pipeline.judge import _deterministic_judge_baseline
+from app.pipeline.judge import (
+    _CoverLetterJudgeOutput,
+    _CvJudgeOutput,
+    _compute_weighted_score_and_verdict,
+    _deterministic_judge_baseline,
+)
 from app.pipeline.refiner import (
     _RefinerOutput,
     _build_refiner_user_prompt,
@@ -450,3 +455,59 @@ def test_verifier_opening_nli_expanded_patterns_and_judge_edited_docs():
     rep = _deterministic_judge_baseline(state, "mock-judge", target="cv")
     assert rep.verdict == "NEEDS_REVIEW"
     assert any(i.severity == "critical" for i in rep.issues)
+    # Critical issue caps groundedness <= 6.5
+    assert rep.groundedness_score <= 6.5
+
+
+def test_judge_weighted_scoring_groundedness_gate_and_evidence_first_schema():
+    # 1. Evidence-first JSON field order in both Judge schemas
+    cv_fields = list(_CvJudgeOutput.model_fields.keys())
+    cl_fields = list(_CoverLetterJudgeOutput.model_fields.keys())
+    assert cv_fields.index("issues") < cv_fields.index("groundedness_score")
+    assert cl_fields.index("issues") < cl_fields.index("groundedness_score")
+
+    # 2. 50/25/25 weighted overall + hard groundedness >= 8.0 PASS gate
+    eff_g, overall, verdict = _compute_weighted_score_and_verdict(
+        groundedness=6.0, jd_alignment=9.6, quality_score=9.6, issues=[]
+    )
+    assert eff_g == 6.0
+    assert overall == 7.8  # Even though overall >= 7.5, groundedness < 8.0 MUST block PASS!
+    assert verdict == "NEEDS_REVIEW"
+
+    eff_g_ok, overall_ok, verdict_ok = _compute_weighted_score_and_verdict(
+        groundedness=9.0, jd_alignment=8.0, quality_score=8.0, issues=[]
+    )
+    assert eff_g_ok == 9.0
+    assert overall_ok == 8.5
+    assert verdict_ok == "PASS"
+
+    # 3. Cover Letter deterministic baseline flags >380-word bloat and leaked [F00x] tags
+    facts, reqs = _base_facts_and_reqs()
+    coverage = [
+        CoverageItem(req_id="R001", status="matched", matched_fact_ids=["F001"], rationale="Match."),
+    ]
+    bloated_text = " ".join(["FastAPI Python PostgreSQL experience"] * 110) + " [F001]"
+    state = SessionState(
+        session_id="judge-cl-bloat",
+        candidate_name="Nguyen Van A",
+        target_role="Backend Engineer",
+        company_name="Acme",
+        cv_facts=facts,
+        jd_reqs=reqs[:1],
+        coverage=coverage,
+        cover_letter_blocks=[
+            CoverLetterBlock(
+                block_id="CL01",
+                block_type="body_match",
+                text=bloated_text,
+                source_fact_ids=["F001"],
+                req_ids=["R001"],
+                user_decision="accepted",
+            )
+        ],
+    )
+    cl_rep = _deterministic_judge_baseline(state, "mock-judge", target="cover_letter")
+    reasons = " ".join(i.reason for i in cl_rep.issues).lower()
+    assert "380" in reasons
+    assert "[fxxx]" in reasons
+    assert cl_rep.tone_naturalness_score < 8.0

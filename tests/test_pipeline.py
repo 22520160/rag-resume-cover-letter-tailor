@@ -89,6 +89,39 @@ def test_short_jd_and_docx_parser_edge_cases():
         parse_document_bytes(b"abc", "resume.exe")
 
 
+def test_jd_extractor_filters_noise_sections_and_keeps_requirements():
+    noisy_jd = """# Senior AI Engineer - SmartBank Tech
+## Giới thiệu công ty
+- SmartBank Tech là công ty công nghệ hàng đầu về fintech và văn hóa cởi mở.
+- Hơn 500 nhân sự tại Hà Nội và TP. Hồ Chí Minh.
+## Mô tả công việc
+- Xây dựng hệ thống RAG bằng Python, FastAPI và PostgreSQL/pgvector.
+## Yêu cầu ứng viên
+- Tối thiểu 2 năm kinh nghiệm Python, FastAPI và Docker.
+- Kinh nghiệm triển khai PostgreSQL và pgvector.
+## Quyền lợi
+- Lương tháng 13, thưởng hiệu suất hàng quý và bảo hiểm sức khỏe cao cấp.
+- Du lịch hàng năm, team building và gửi xe miễn phí.
+## Địa điểm làm việc
+- Tòa nhà Bitexco, Quận 1, TP. Hồ Chí Minh.
+## Thời gian làm việc
+- Thứ 2 - Thứ 6 (8h30 - 17h30).
+## Cách thức ứng tuyển
+- Gửi CV về hr@smartbank.vn để tham gia phỏng vấn.
+## Nice to Have
+- Experience with Redis caching.
+"""
+    role, company, reqs, _ = extract_jd_reqs_deterministic(noisy_jd)
+    assert role == "Senior AI Engineer"
+    assert company == "SmartBank Tech"
+    assert len(reqs) == 4
+    joined = " ".join(r.content.lower() for r in reqs)
+    assert "fastapi" in joined and "pgvector" in joined and "redis" in joined
+    # All company intro, benefits, working hours, location, and apply boilerplate filtered out
+    for noise in ("lương tháng 13", "team building", "bitexco", "8h30", "hr@smartbank", "văn hóa cởi mở"):
+        assert noise not in joined
+
+
 def test_dual_index_coverage_and_hard_isolation():
     store = SqliteDualIndexStore(db_path=":memory:")
     store.init_schema()
