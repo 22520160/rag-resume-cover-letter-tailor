@@ -16,6 +16,7 @@ from app.export.assembler import (
 from app.llm.base import LLMClient
 from app.llm.mock_client import MockLLMClient
 from app.llm.providers import OpenAILLMClient, build_strong_llm_client
+from app.pipeline.verifier import _verify_text_against_facts
 from app.schemas.judge import (
     AssembledBullet,
     AssembledCoverLetter,
@@ -26,6 +27,7 @@ from app.schemas.judge import (
     JudgeReport,
 )
 from app.schemas.verification import SessionState
+from app.utils.text import extract_entities, normalize_tech
 from app.utils.timing import build_canonical_cv_facts_prefix
 
 FACT_TAG_RE = re.compile(r"\[F\d{2,4}\]\s*")
@@ -211,10 +213,21 @@ def _build_refiner_user_prompt(
         },
         "selected_issues": [i.model_dump() for i in selected_issues],
     }
+    # Hard Context Isolation: NEVER pass `missing` JD requirements to the Refiner
+    allowed_req_ids = {
+        c.req_id
+        for c in state.coverage
+        if c.status in ("matched", "adjacent") and c.matched_fact_ids
+    }
+    filtered_reqs = (
+        [r for r in state.jd_reqs if r.req_id in allowed_req_ids]
+        if state.coverage
+        else []
+    )
     jd_payload = {
-        "jd_requirements": [
+        "allowed_jd_requirements": [
             {"req_id": r.req_id, "type": r.type, "content": r.content}
-            for r in state.jd_reqs
+            for r in filtered_reqs
         ],
     }
     return (
@@ -232,50 +245,137 @@ def _build_refiner_user_prompt(
 
 def _apply_refiner_output(
     out: _RefinerOutput,
+    state: SessionState,
     clean_cv: AssembledCv,
     clean_cl: AssembledCoverLetter,
     assembled_cv: AssembledCv,
     assembled_cl: AssembledCoverLetter,
     target: Literal["cv", "cover_letter", "both"],
 ) -> tuple[AssembledCv, AssembledCoverLetter]:
-    refined_sections = [
-        AssembledSection(
-            section=s.section,
-            title=s.title,
-            bullets=[
+    facts_by_id = {f.fact_id: f for f in state.cv_facts}
+    reqs_by_id = {r.req_id: r for r in state.jd_reqs}
+    all_cv_entities = {
+        normalize_tech(e)
+        for f in state.cv_facts
+        for e in (f.entities + extract_entities(f.content))
+    }
+    header_entities = {
+        normalize_tech(e) for e in extract_entities(f"{state.target_role} {state.company_name}")
+    }
+    missing_req_ids = {c.req_id for c in state.coverage if c.status == "missing"}
+    forbidden_missing_entities = {
+        normalize_tech(kw)
+        for rid in missing_req_ids
+        if rid in reqs_by_id
+        for kw in (reqs_by_id[rid].keywords + extract_entities(reqs_by_id[rid].content))
+    } - all_cv_entities
+
+    prev_cv_by_fid = {
+        b.fact_id: b for sec in clean_cv.sections for b in sec.bullets if b.fact_id
+    }
+    prev_cl_by_id = {b.block_id: b for b in clean_cl.blocks}
+
+    refined_sections: list[AssembledSection] = []
+    for s in out.cv_sections:
+        safe_bullets: list[AssembledBullet] = []
+        for b in s.bullets:
+            txt = _clean_text(b.text)
+            if not txt:
+                continue
+            cited_fids = [b.fact_id] if b.fact_id in facts_by_id else []
+            _, bullet_issues = _verify_text_against_facts(
+                target_type="cv_diff",
+                target_id=b.fact_id or "refined",
+                draft_text=txt,
+                source_fact_ids=cited_fids,
+                req_ids=[],
+                require_citation=bool(cited_fids),
+                facts_by_id=facts_by_id,
+                all_cv_entities=all_cv_entities,
+                missing_req_ids=missing_req_ids,
+                forbidden_missing_entities=forbidden_missing_entities,
+            )
+            has_error = any(i.severity == "error" for i in bullet_issues)
+            if has_error:
+                # Revert ungrounded refined bullet back to pre-refine or verbatim original fact
+                if b.fact_id in prev_cv_by_fid:
+                    safe_bullets.append(prev_cv_by_fid[b.fact_id])
+                elif b.fact_id in facts_by_id:
+                    f = facts_by_id[b.fact_id]
+                    safe_bullets.append(
+                        AssembledBullet(
+                            fact_id=f.fact_id,
+                            role=f.role,
+                            period=f.period,
+                            text=_clean_text(f.content),
+                            is_tailored=False,
+                            diff_id=None,
+                        )
+                    )
+                continue
+            safe_bullets.append(
                 AssembledBullet(
                     fact_id=b.fact_id,
                     role=b.role,
                     period=b.period,
-                    text=_clean_text(b.text),
+                    text=txt,
                     is_tailored=True,
                     diff_id=None,
                 )
-                for b in s.bullets
-                if _clean_text(b.text)
-            ],
-        )
-        for s in out.cv_sections
-    ]
+            )
+        if safe_bullets:
+            refined_sections.append(
+                AssembledSection(section=s.section, title=s.title, bullets=safe_bullets)
+            )
+
     new_cv = _deterministic_clean_cv(
-        AssembledCv(contact=clean_cv.contact, sections=refined_sections, markdown="")
+        AssembledCv(
+            contact=clean_cv.contact,
+            sections=refined_sections or clean_cv.sections,
+            markdown="",
+        )
     )
+
+    safe_blocks: list[AssembledCoverLetterBlock] = []
+    for b in out.cover_letter_blocks:
+        txt = _clean_text(b.text)
+        if not txt:
+            continue
+        valid_fids = [fid for fid in b.source_fact_ids if fid in facts_by_id]
+        require_cit = b.block_type in ("body_match", "body_adjacent")
+        _, block_issues = _verify_text_against_facts(
+            target_type="cover_letter",
+            target_id=b.block_id,
+            draft_text=txt,
+            source_fact_ids=valid_fids,
+            req_ids=[],
+            require_citation=require_cit,
+            facts_by_id=facts_by_id,
+            all_cv_entities=all_cv_entities,
+            missing_req_ids=missing_req_ids,
+            forbidden_missing_entities=forbidden_missing_entities,
+            allowed_header_entities=header_entities if not require_cit else None,
+        )
+        if any(i.severity == "error" for i in block_issues):
+            if b.block_id in prev_cl_by_id:
+                safe_blocks.append(prev_cl_by_id[b.block_id])
+            continue
+        safe_blocks.append(
+            AssembledCoverLetterBlock(
+                block_id=b.block_id,
+                block_type=b.block_type,
+                text=txt,
+                source_fact_ids=valid_fids,
+            )
+        )
+
     new_cl = _deterministic_clean_cover_letter(
         AssembledCoverLetter(
             contact=clean_cl.contact,
             subject=_clean_text(out.cover_letter_subject) or clean_cl.subject,
             target_role=clean_cl.target_role,
             company_name=clean_cl.company_name,
-            blocks=[
-                AssembledCoverLetterBlock(
-                    block_id=b.block_id,
-                    block_type=b.block_type,
-                    text=_clean_text(b.text),
-                    source_fact_ids=b.source_fact_ids,
-                )
-                for b in out.cover_letter_blocks
-                if _clean_text(b.text)
-            ],
+            blocks=safe_blocks or clean_cl.blocks,
             markdown="",
         )
     )
@@ -357,7 +457,9 @@ def refine_documents_from_judge(
             user_prompt,
             _RefinerOutput,
         )
-        return _apply_refiner_output(out, clean_cv, clean_cl, assembled.cv, assembled.cover_letter, target)
+        return _apply_refiner_output(
+            out, state, clean_cv, clean_cl, assembled.cv, assembled.cover_letter, target
+        )
     except Exception:  # noqa: BLE001
         return clean_cv, clean_cl
 
@@ -388,7 +490,9 @@ async def arefine_documents_from_judge(
             user_prompt,
             _RefinerOutput,
         )
-        return _apply_refiner_output(out, clean_cv, clean_cl, assembled.cv, assembled.cover_letter, target)
+        return _apply_refiner_output(
+            out, state, clean_cv, clean_cl, assembled.cv, assembled.cover_letter, target
+        )
     except Exception:  # noqa: BLE001
         return clean_cv, clean_cl
 

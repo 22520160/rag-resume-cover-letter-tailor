@@ -9,8 +9,8 @@ from app.auth.deps import assert_session_access, get_current_user
 from app.export.assembler import sync_translation_cache
 from app.llm.usage_tracker import usage_scope
 from app.pipeline.coverage import aanalyze_coverage
-from app.pipeline.drafter import agenerate_drafts
-from app.pipeline.verifier import averify_drafts
+from app.pipeline.drafter import agenerate_drafts, sanitize_verified_drafts
+from app.pipeline.verifier import averify_drafts, verify_drafts
 from app.schemas.auth import UserPublic
 from app.schemas.verification import SessionState, SessionSummary
 from app.utils.timing import StageTimer
@@ -144,7 +144,7 @@ async def run_drafting_and_verify(
 
     with usage_scope("cover_letter", user_id=current_user.id, session_id=session_id):
         with timer.stage("verify_ms"):
-            state.verification_report = await averify_drafts(
+            v_report = await averify_drafts(
                 cv_facts=state.cv_facts,
                 jd_reqs=state.jd_reqs,
                 coverage=state.coverage,
@@ -154,6 +154,42 @@ async def run_drafting_and_verify(
                 target_role=state.target_role,
                 company_name=state.company_name,
             )
+            # Post-Verify Anti-Hallucination Guard: automatically revert any diff/block
+            # flagged with error-level hallucination before returning drafts to the UI.
+            if v_report.error_count > 0:
+                failing_diffs = {
+                    i.target_id
+                    for i in v_report.issues
+                    if i.severity == "error" and i.target_type == "cv_diff"
+                }
+                failing_blocks = {
+                    i.target_id
+                    for i in v_report.issues
+                    if i.severity == "error" and i.target_type == "cover_letter"
+                }
+                state.diffs, state.cover_letter_blocks = sanitize_verified_drafts(
+                    candidate_name=state.candidate_name,
+                    target_role=state.target_role,
+                    company_name=state.company_name,
+                    cv_facts=state.cv_facts,
+                    jd_reqs=state.jd_reqs,
+                    coverage=state.coverage,
+                    diffs=state.diffs,
+                    cover_letter_blocks=state.cover_letter_blocks,
+                    failing_diff_ids=failing_diffs,
+                    failing_block_ids=failing_blocks,
+                )
+                v_report = verify_drafts(
+                    cv_facts=state.cv_facts,
+                    jd_reqs=state.jd_reqs,
+                    coverage=state.coverage,
+                    diffs=state.diffs,
+                    cover_letter_blocks=state.cover_letter_blocks,
+                    llm=None,
+                    target_role=state.target_role,
+                    company_name=state.company_name,
+                )
+            state.verification_report = v_report
 
     sync_translation_cache(state, invalidate_other=False)
     await asyncio.to_thread(container.store.save_session, state)

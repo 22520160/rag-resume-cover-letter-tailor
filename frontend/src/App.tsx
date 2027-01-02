@@ -24,6 +24,7 @@ import {
   ingestCvText,
   ingestJd,
   ingestJdFile,
+  ingestPair,
   logoutUser,
   runDraftAndVerify,
   updateDecisions,
@@ -382,20 +383,31 @@ export function App() {
     setGuardrailError(null);
     setPipelineStage("ingesting");
     try {
-      const cvState = payload.cvFile
-        ? await ingestCvFile(payload.cvFile, payload.useLlmIngest)
-        : await ingestCvText(payload.cvText, payload.useLlmIngest);
-
-      setPipelineStage("retrieving");
-      if (payload.jdFile) {
-        await ingestJdFile(cvState.session_id, payload.jdFile, payload.useLlmIngest);
+      let sessionId: string;
+      if (!payload.cvFile && !payload.jdFile) {
+        const pairState = await ingestPair(
+          payload.cvText,
+          payload.jdText,
+          payload.useLlmIngest
+        );
+        sessionId = pairState.session_id;
       } else {
-        await ingestJd(cvState.session_id, payload.jdText, payload.useLlmIngest);
+        const cvState = payload.cvFile
+          ? await ingestCvFile(payload.cvFile, payload.useLlmIngest)
+          : await ingestCvText(payload.cvText, payload.useLlmIngest);
+        sessionId = cvState.session_id;
+
+        setPipelineStage("retrieving");
+        if (payload.jdFile) {
+          await ingestJdFile(sessionId, payload.jdFile, payload.useLlmIngest);
+        } else {
+          await ingestJd(sessionId, payload.jdText, payload.useLlmIngest);
+        }
       }
 
       setPipelineStage("drafting");
       const finalState = await runDraftAndVerify(
-        cvState.session_id,
+        sessionId,
         payload.outputLanguage
       );
       hydrateSession(finalState);

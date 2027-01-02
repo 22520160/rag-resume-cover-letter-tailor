@@ -10,6 +10,7 @@ from app.llm.mock_client import MockLLMClient
 from app.llm.usage_tracker import usage_scope
 from app.pipeline.verifier import verify_drafts
 from app.schemas.judge import JudgeIssue, JudgeReport
+from app.schemas.tailoring import CoverLetterBlock, DiffItem
 from app.schemas.verification import SessionState
 from app.utils.timing import build_canonical_cv_facts_prefix
 
@@ -59,21 +60,61 @@ def _deterministic_judge_baseline(
     assembled = assemble_structured_documents(state)
     accepted_diffs = [d for d in state.diffs if d.user_decision == "accepted"]
     accepted_blocks = [b for b in state.cover_letter_blocks if b.user_decision == "accepted"]
+    facts_by_id = {f.fact_id: f for f in state.cv_facts}
+
+    # Verify the ACTUAL active document: if edited/refined documents exist, check those
+    # rather than stale pre-edit diffs/blocks.
+    if target == "cv" and state.edited_documents.cv is not None:
+        diffs_to_check = [
+            DiffItem(
+                diff_id=b.fact_id or f"ED{idx:03d}",
+                section=sec.section if sec.section in ("summary", "experience", "project", "education", "skill", "certification", "other") else "other",
+                original_fact_id=b.fact_id if b.fact_id in facts_by_id else "",
+                original_text=facts_by_id[b.fact_id].content if b.fact_id in facts_by_id else b.text,
+                tailored_text=b.text,
+                source_fact_ids=[b.fact_id] if b.fact_id in facts_by_id else [],
+                req_ids=[],
+                coverage_basis="matched",
+                change_reason="edited_document",
+                user_decision="accepted",
+            )
+            for idx, (sec, b) in enumerate(
+                ((sec, b) for sec in assembled.cv.sections for b in sec.bullets), start=1
+            )
+            if b.fact_id in facts_by_id
+        ]
+    else:
+        diffs_to_check = accepted_diffs if target == "cv" else []
+
+    if target == "cover_letter" and state.edited_documents.cover_letter is not None:
+        blocks_to_check = [
+            CoverLetterBlock(
+                block_id=b.block_id,
+                block_type=b.block_type if b.block_type in ("opening", "body_match", "body_adjacent", "closing") else "body_match",
+                text=b.text,
+                source_fact_ids=b.source_fact_ids,
+                req_ids=[],
+                user_decision="accepted",
+            )
+            for b in assembled.cover_letter.blocks
+        ]
+    else:
+        blocks_to_check = accepted_blocks if target == "cover_letter" else []
 
     v_report = verify_drafts(
         cv_facts=state.cv_facts,
         jd_reqs=state.jd_reqs,
         coverage=state.coverage,
-        diffs=accepted_diffs if target == "cv" else [],
-        cover_letter_blocks=accepted_blocks if target == "cover_letter" else [],
+        diffs=diffs_to_check,
+        cover_letter_blocks=blocks_to_check,
         llm=None,
         target_role=state.target_role,
         company_name=state.company_name,
     )
 
     issues: list[JudgeIssue] = []
-    diffs_by_id = {d.diff_id: d for d in accepted_diffs}
-    blocks_by_id = {b.block_id: b for b in accepted_blocks}
+    diffs_by_id = {d.diff_id: d for d in diffs_to_check}
+    blocks_by_id = {b.block_id: b for b in blocks_to_check}
 
     for iss in v_report.issues:
         iss_target: Literal["cv", "cover_letter"] = (

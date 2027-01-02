@@ -9,7 +9,7 @@ from app.llm.mock_client import MockLLMClient
 from app.retrieval.hybrid_retriever import HybridRetriever
 from app.schemas.facts import CvFact, JdReq
 from app.schemas.tailoring import CoverageItem
-from app.utils.text import are_adjacent_entities, normalize_tech, tokenize
+from app.utils.text import are_adjacent_entities, extract_entities, normalize_tech, tokenize
 from app.utils.timing import build_canonical_cv_facts_prefix
 
 STOPWORDS = {
@@ -163,6 +163,8 @@ def _apply_coverage_batch_response(
     valid_ids_per_req: dict[str, set[str]],
     det_results: dict[str, CoverageItem],
     final_items: dict[str, CoverageItem],
+    reqs_by_id: Optional[dict[str, JdReq]] = None,
+    facts_by_id: Optional[dict[str, CvFact]] = None,
 ) -> None:
     for item in resp.items:
         if item.req_id not in valid_ids_per_req:
@@ -176,8 +178,53 @@ def _apply_coverage_batch_response(
                 rationale=item.rationale,
                 gap_question=item.gap_question or det_results[item.req_id].gap_question,
             )
-        else:
-            final_items[item.req_id] = item.model_copy(update={"matched_fact_ids": valid_ids})
+            continue
+
+        # Anti-hallucination guardrail: if the JD requirement specifies concrete tech/cert
+        # entities, NEVER allow a fast LLM to promote a missing entity into `matched` (or
+        # an unrelated skill into `adjacent`) without deterministic entity evidence.
+        req_obj = reqs_by_id.get(item.req_id) if reqs_by_id else None
+        if req_obj is not None and facts_by_id:
+            req_entities = {
+                normalize_tech(k)
+                for k in (req_obj.keywords + extract_entities(req_obj.content))
+                if k.strip()
+            }
+            if req_entities:
+                cited_entities = {
+                    normalize_tech(e)
+                    for fid in valid_ids
+                    if fid in facts_by_id
+                    for e in (facts_by_id[fid].entities + extract_entities(facts_by_id[fid].content))
+                }
+                direct_overlap = req_entities & cited_entities
+                has_adjacent = any(
+                    are_adjacent_entities(re_ent, fe_ent)
+                    for re_ent in req_entities
+                    for fe_ent in cited_entities
+                )
+                if not direct_overlap and not has_adjacent:
+                    det_base = det_results[item.req_id]
+                    final_items[item.req_id] = CoverageItem(
+                        req_id=item.req_id,
+                        status="missing",
+                        matched_fact_ids=[],
+                        rationale=det_base.rationale,
+                        gap_question=item.gap_question or det_base.gap_question,
+                    )
+                    continue
+                if item.status == "matched" and not req_entities.issubset(cited_entities):
+                    det_base = det_results[item.req_id]
+                    final_items[item.req_id] = item.model_copy(
+                        update={
+                            "status": "adjacent",
+                            "matched_fact_ids": valid_ids,
+                            "gap_question": item.gap_question or det_base.gap_question,
+                        }
+                    )
+                    continue
+
+        final_items[item.req_id] = item.model_copy(update={"matched_fact_ids": valid_ids})
 
 
 def analyze_coverage(
@@ -205,6 +252,7 @@ def analyze_coverage(
         return [det_results[r.req_id] for r in jd_reqs]
 
     final_items: dict[str, CoverageItem] = dict(det_results)
+    reqs_by_id = {r.req_id: r for r in jd_reqs}
     batch_size = 6
     cv_prefix = build_canonical_cv_facts_prefix(cv_facts)
 
@@ -213,7 +261,9 @@ def analyze_coverage(
         user_prompt, valid_ids_per_req = _build_coverage_batch_prompt(cv_prefix, batch, retrieved_map)
         try:
             resp = llm.generate_structured(COVERAGE_SYSTEM_PROMPT, user_prompt, _CoverageBatchResponse)
-            _apply_coverage_batch_response(resp, valid_ids_per_req, det_results, final_items)
+            _apply_coverage_batch_response(
+                resp, valid_ids_per_req, det_results, final_items, reqs_by_id, facts_by_id
+            )
         except Exception:  # noqa: BLE001
             continue
 
@@ -246,6 +296,7 @@ async def aanalyze_coverage(
         return [det_results[r.req_id] for r in jd_reqs]
 
     final_items: dict[str, CoverageItem] = dict(det_results)
+    reqs_by_id = {r.req_id: r for r in jd_reqs}
     batch_size = 6
     cv_prefix = build_canonical_cv_facts_prefix(cv_facts)
 
@@ -255,7 +306,9 @@ async def aanalyze_coverage(
             resp = await llm.agenerate_structured(
                 COVERAGE_SYSTEM_PROMPT, user_prompt, _CoverageBatchResponse
             )
-            _apply_coverage_batch_response(resp, valid_ids_per_req, det_results, final_items)
+            _apply_coverage_batch_response(
+                resp, valid_ids_per_req, det_results, final_items, reqs_by_id, facts_by_id
+            )
         except Exception:  # noqa: BLE001
             return
 

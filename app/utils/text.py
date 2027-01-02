@@ -17,23 +17,42 @@ TECH_ALIASES: dict[str, str] = {
     "mysql": "mysql",
     "sqlite": "sqlite",
     "mongodb": "mongodb",
+    "supabase": "supabase",
+    "firebase": "firebase",
+    "oracle": "oracle",
+    "mssql": "mssql",
+    "sql server": "mssql",
+    "dynamodb": "dynamodb",
+    "neo4j": "neo4j",
     "redis": "redis",
     "elasticsearch": "elasticsearch",
+    "opensearch": "opensearch",
     "docker": "docker",
     "kubernetes": "kubernetes",
     "k8s": "kubernetes",
+    "helm": "helm",
     "terraform": "terraform",
     "ansible": "ansible",
+    "nginx": "nginx",
     "aws": "aws",
     "amazon web services": "aws",
     "aws solutions architect": "aws solutions architect",
+    "aws s3": "aws s3",
+    "aws lambda": "aws lambda",
+    "ec2": "ec2",
+    "eks": "eks",
+    "ecs": "ecs",
     "gcp": "gcp",
     "google cloud": "gcp",
     "azure": "azure",
+    "vercel": "vercel",
+    "cloudflare": "cloudflare",
     "ci/cd": "ci/cd",
     "github actions": "github actions",
     "gitlab ci": "gitlab ci",
     "jenkins": "jenkins",
+    "argocd": "argocd",
+    "argo cd": "argocd",
     "kafka": "kafka",
     "apache kafka": "kafka",
     "rabbitmq": "rabbitmq",
@@ -54,6 +73,13 @@ TECH_ALIASES: dict[str, str] = {
     "langchain": "langchain",
     "langgraph": "langgraph",
     "llamaindex": "llamaindex",
+    "crewai": "crewai",
+    "autogen": "autogen",
+    "ollama": "ollama",
+    "litellm": "litellm",
+    "anthropic": "anthropic",
+    "claude": "claude",
+    "deepseek": "deepseek",
     "rag": "rag",
     "llm": "llm",
     "llms": "llm",
@@ -63,21 +89,37 @@ TECH_ALIASES: dict[str, str] = {
     "chromadb": "chroma",
     "qdrant": "qdrant",
     "milvus": "milvus",
+    "pinecone": "pinecone",
+    "weaviate": "weaviate",
     "faiss": "faiss",
     "streamlit": "streamlit",
     "react": "react",
     "next.js": "next.js",
     "nextjs": "next.js",
+    "vue": "vue",
+    "vue.js": "vue",
+    "vuejs": "vue",
+    "angular": "angular",
+    "svelte": "svelte",
+    "tailwind": "tailwind",
+    "tailwindcss": "tailwind",
     "typescript": "typescript",
     "javascript": "javascript",
     "node.js": "node.js",
     "nodejs": "node.js",
+    "express": "express",
+    "express.js": "express",
+    "nestjs": "nestjs",
+    "prisma": "prisma",
+    "sqlalchemy": "sqlalchemy",
     "golang": "golang",
     "rust": "rust",
     "java": "java",
     "spring boot": "spring boot",
     "c++": "c++",
     "c#": "c#",
+    ".net": ".net",
+    "asp.net": ".net",
     "graphql": "graphql",
     "grpc": "grpc",
     "rest": "rest",
@@ -91,6 +133,7 @@ TECH_ALIASES: dict[str, str] = {
     "ray": "ray",
     "vllm": "vllm",
     "triton": "triton",
+    "onnx": "onnx",
     "scala": "scala",
     "ruby": "ruby",
     "rails": "rails",
@@ -106,6 +149,12 @@ TECH_ALIASES: dict[str, str] = {
     "solidity": "solidity",
     "web3": "web3",
     "cka": "cka",
+    "ckad": "ckad",
+    "cks": "cks",
+    "az-900": "az-900",
+    "az-104": "az-104",
+    "ielts": "ielts",
+    "toeic": "toeic",
     "pmp": "pmp",
     "iso 27001": "iso 27001",
     "hipaa": "hipaa",
@@ -114,23 +163,24 @@ TECH_ALIASES: dict[str, str] = {
 
 ADJACENT_TECH_GROUPS: list[set[str]] = [
     {"kafka", "rabbitmq", "celery"},
-    {"postgresql", "mysql", "sqlite"},
-    {"pgvector", "chroma", "qdrant", "milvus", "faiss"},
-    {"fastapi", "django", "flask"},
+    {"postgresql", "mysql", "sqlite", "supabase", "oracle", "mssql"},
+    {"pgvector", "chroma", "qdrant", "milvus", "pinecone", "weaviate", "faiss"},
+    {"fastapi", "django", "flask", "express", "nestjs"},
     {"aws", "gcp", "azure"},
-    {"github actions", "gitlab ci", "jenkins", "ci/cd"},
+    {"github actions", "gitlab ci", "jenkins", "ci/cd", "argocd"},
     {"pytorch", "tensorflow", "scikit-learn"},
-    {"langchain", "langgraph", "llamaindex"},
-    {"openai", "gemini", "llm"},
+    {"langchain", "langgraph", "llamaindex", "crewai", "autogen"},
+    {"openai", "gemini", "deepseek", "anthropic", "claude", "ollama", "llm"},
     {"prometheus", "grafana", "datadog"},
-    {"react", "next.js", "typescript", "javascript"},
+    {"react", "next.js", "vue", "angular", "svelte", "typescript", "javascript"},
 ]
 
 METRIC_PATTERN = re.compile(
-    r"(?<!\w)(?:[$€£₫]\s*\d+(?:[.,]\d+)?\s*[kKmMbB]?"
-    r"|\d+(?:[.,]\d+)?\s*%"
+    r"(?<!\w)(?:[$€£₫]\s*\d{1,3}(?:[.,]\d{3})*(?:[.,]\d+)?\s*[kKmMbB]?"
+    r"|\d+(?:[.,]\d+)?\s*/\s*\d+(?:[.,]\d+)?"
+    r"|\d{1,3}(?:[.,]\d{3})*(?:[.,]\d+)?\s*%"
     r"|\d+(?:[.,]\d+)?\s*[xX](?!\w)"
-    r"|\d+(?:[.,]\d+)?\s*\+?\s*(?:years?|yrs?|months?|mos?|năm|tháng|ms|s|sec|seconds?|req/s|rps|qps|tps|gb|tb|mb|users?|clients?|engineers?|developers?|teams?|projects?|services?|apis?|models?|endpoints?|pipelines?)"
+    r"|\d{1,3}(?:[.,]\d{3})*(?:[.,]\d+)?\s*\+?\s*(?:years?|yrs?|months?|mos?|năm|tháng|ms|s|sec|seconds?|req/s|rps|qps|tps|gb|tb|mb|queries(?:/day)?|requests(?:/day)?|users?|clients?|engineers?|developers?|teams?|projects?|services?|apis?|models?|endpoints?|pipelines?|người\s+dùng|khách\s+hàng|thành\s+viên|dự\s+án|truy\s+vấn|lượt|yêu\s+cầu|mô\s+hình|tài\s+liệu|triệu|tỷ|nghìn)"
     r"|\d+(?:[.,]\d+)?\s*[kKmMbB]\+?(?!\w))",
     re.IGNORECASE,
 )
@@ -180,7 +230,10 @@ def extract_years(text: str) -> list[str]:
 
 
 def normalize_number_token(metric: str) -> str:
-    return re.sub(r"\s+", "", metric.lower()).rstrip("+")
+    compact = re.sub(r"\s+", "", metric.lower()).rstrip("+")
+    # Normalize thousand separators like 15,000 or 10.000 -> 15000 / 10000
+    compact = re.sub(r"(?<=\d)[,.](?=\d{3}(?!\d))", "", compact)
+    return compact
 
 
 def are_adjacent_entities(a: str, b: str) -> bool:

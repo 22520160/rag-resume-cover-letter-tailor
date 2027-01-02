@@ -241,6 +241,20 @@ export async function ingestCvText(
   return resp.json();
 }
 
+export async function ingestPair(
+  rawCv: string,
+  rawJd: string,
+  useLlm = false
+): Promise<SessionState> {
+  const resp = await apiFetch("/ingest/pair", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ raw_cv: rawCv, raw_jd: rawJd, use_llm: useLlm }),
+  });
+  if (!resp.ok) await throwApiError(resp);
+  return resp.json();
+}
+
 export async function ingestJd(
   sessionId: string,
   rawJd: string,
@@ -358,6 +372,18 @@ export async function runLlmJudge(
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ session_id: sessionId, target }),
+  });
+  if (!resp.ok) throw new Error(await parseError(resp));
+  return resp.json();
+}
+
+export async function runLlmJudgeBoth(
+  sessionId: string
+): Promise<JudgeReportsStore> {
+  const resp = await apiFetch("/judge/both", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ session_id: sessionId }),
   });
   if (!resp.ok) throw new Error(await parseError(resp));
   return resp.json();

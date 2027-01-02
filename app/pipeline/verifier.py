@@ -1,4 +1,5 @@
 import json
+import logging
 from typing import Literal, Optional
 
 from pydantic import BaseModel, ConfigDict
@@ -15,6 +16,8 @@ from app.utils.text import (
     normalize_number_token,
     normalize_tech,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class _SemanticVerifyResponse(BaseModel):
@@ -287,7 +290,7 @@ def verify_drafts(
                 ],
             }
             for b in cover_letter_blocks
-            if b.block_type in ("body_match", "body_adjacent")
+            if b.block_type in ("opening", "body_match", "body_adjacent")
         ]
         try:
             sem_resp = llm.generate_structured(
@@ -296,8 +299,8 @@ def verify_drafts(
                 _SemanticVerifyResponse,
             )
             all_issues.extend(sem_resp.issues)
-        except Exception:  # noqa: BLE001
-            pass
+        except Exception as exc:  # noqa: BLE001
+            logger.warning("Layer 2 NLI verification (sync) failed: %s", exc)
 
     error_count = sum(1 for i in all_issues if i.severity == "error")
     warning_count = sum(1 for i in all_issues if i.severity == "warning")
@@ -366,7 +369,7 @@ async def averify_drafts(
             "cited_fact_ids": [fid for fid in b.source_fact_ids if fid in facts_by_id],
         }
         for b in cover_letter_blocks
-        if b.block_type in ("body_match", "body_adjacent")
+        if b.block_type in ("opening", "body_match", "body_adjacent")
     ]
     user_prompt = (
         f"{build_canonical_cv_facts_prefix(cv_facts)}\n"
@@ -379,8 +382,8 @@ async def averify_drafts(
             system_prompt, user_prompt, _SemanticVerifyResponse
         )
         all_issues.extend(sem_resp.issues)
-    except Exception:  # noqa: BLE001
-        pass
+    except Exception as exc:  # noqa: BLE001
+        logger.warning("Layer 2 NLI verification (async) failed: %s", exc)
 
     error_count = sum(1 for i in all_issues if i.severity == "error")
     warning_count = sum(1 for i in all_issues if i.severity == "warning")

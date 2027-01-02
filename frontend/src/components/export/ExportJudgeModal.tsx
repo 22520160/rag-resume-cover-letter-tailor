@@ -31,6 +31,7 @@ import {
   refineFromJudge,
   revertDocumentSnapshot,
   runLlmJudge,
+  runLlmJudgeBoth,
   saveManualDocument,
   setOutputLanguage,
   updateJudgeIssueStatuses,
@@ -183,7 +184,7 @@ export function ExportJudgeModal({
   }));
   const [reverting, setReverting] = useState(false);
 
-  const [loadingJudgeDoc, setLoadingJudgeDoc] = useState<DocTarget | null>(null);
+  const [loadingJudgeDoc, setLoadingJudgeDoc] = useState<DocTarget | "both" | null>(null);
   const [refiningTarget, setRefiningTarget] = useState<string | null>(null);
   const [downloading, setDownloading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -295,6 +296,47 @@ export function ExportJudgeModal({
           return { ...prev, [doc]: null };
         }
         return prev;
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setLoadingJudgeDoc(null);
+    }
+  };
+
+  const handleRunJudgeBoth = async () => {
+    const existingCv = judgeReports.cv;
+    const existingCl = judgeReports.cover_letter;
+    setLoadingJudgeDoc("both");
+    setError(null);
+    try {
+      const reports = await runLlmJudgeBoth(sessionId);
+      setPrevScores((prev) => ({
+        cv: existingCv ? existingCv.overall_score : prev.cv,
+        cover_letter: existingCl ? existingCl.overall_score : prev.cover_letter,
+      }));
+      onUpdateJudgeReports((prev) => ({
+        cv: reports.cv ?? prev.cv,
+        cover_letter: reports.cover_letter ?? prev.cover_letter,
+      }));
+      setPreviousSnapshots((prev) => {
+        const next = { ...prev };
+        if (
+          reports.cv &&
+          next.cv?.judge_report &&
+          reports.cv.overall_score >= next.cv.judge_report.overall_score
+        ) {
+          next.cv = null;
+        }
+        if (
+          reports.cover_letter &&
+          next.cover_letter?.judge_report &&
+          reports.cover_letter.overall_score >=
+            next.cover_letter.judge_report.overall_score
+        ) {
+          next.cover_letter = null;
+        }
+        return next;
       });
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -548,7 +590,8 @@ export function ExportJudgeModal({
     }
   };
 
-  const isJudgingThis = loadingJudgeDoc === activeDoc;
+  const isJudgingAny = loadingJudgeDoc !== null;
+  const isJudgingThis = loadingJudgeDoc === activeDoc || loadingJudgeDoc === "both";
   const isRefining = refiningTarget !== null;
   const docLabel = activeDoc === "cv" ? "CV" : "Cover Letter";
   const activeHtml =
@@ -626,15 +669,27 @@ export function ExportJudgeModal({
               </div>
 
               {activeReport && (
-                <Button
-                  variant={isActiveStale ? "primary" : "secondary"}
-                  size="xs"
-                  disabled={isJudgingThis || isRefining || savingManual}
-                  onClick={() => handleRunJudge(activeDoc)}
-                >
-                  <RefreshCw className={cn("h-3.5 w-3.5", isJudgingThis && "animate-spin")} strokeWidth={1.75} />
-                  {isJudgingThis ? "Đang chấm..." : "Chạy lại kiểm định"}
-                </Button>
+                <div className="flex items-center gap-1.5">
+                  <Button
+                    variant="secondary"
+                    size="xs"
+                    disabled={isJudgingAny || isRefining || savingManual}
+                    onClick={handleRunJudgeBoth}
+                    title="Chấm song song cả CV và Cover Letter cùng lúc"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" strokeWidth={1.75} />
+                    {loadingJudgeDoc === "both" ? "Đang chấm cả 2..." : "Chấm cả 2"}
+                  </Button>
+                  <Button
+                    variant={isActiveStale ? "primary" : "secondary"}
+                    size="xs"
+                    disabled={isJudgingAny || isRefining || savingManual}
+                    onClick={() => handleRunJudge(activeDoc)}
+                  >
+                    <RefreshCw className={cn("h-3.5 w-3.5", isJudgingThis && "animate-spin")} strokeWidth={1.75} />
+                    {isJudgingThis ? "Đang chấm..." : "Chạy lại kiểm định"}
+                  </Button>
+                </div>
               )}
             </div>
 
@@ -650,7 +705,9 @@ export function ExportJudgeModal({
                 <div className="rounded-xl border border-zinc-200/80 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
                   <div className="mb-2 flex items-center gap-2 text-xs font-medium text-zinc-800 dark:text-zinc-200">
                     <RefreshCw className="h-4 w-4 animate-spin" strokeWidth={1.75} />
-                    Đang chấm điểm {docLabel} đối chiếu với CV gốc...
+                    {loadingJudgeDoc === "both"
+                      ? "Đang chấm điểm song song cả CV & Cover Letter đối chiếu với CV gốc..."
+                      : `Đang chấm điểm ${docLabel} đối chiếu với CV gốc...`}
                   </div>
                   <div className="space-y-2.5 pt-2">
                     {[1, 2, 3].map((i) => (
@@ -675,16 +732,26 @@ export function ExportJudgeModal({
                       ? "LLM-as-a-Judge sẽ chấm riêng bản CV cuối cùng theo 3 tiêu chí: Độ trung thực (Groundedness), Độ bám sát JD và Chuẩn ATS & Súc tích."
                       : "LLM-as-a-Judge sẽ chấm riêng bản Cover Letter theo 3 tiêu chí: Độ trung thực (Groundedness), Độ bám sát JD và Giọng văn tự nhiên & Tính cụ thể."}
                   </p>
-                  <Button
-                    variant="primary"
-                    size="sm"
-                    disabled={isRefining || savingManual}
-                    onClick={() => handleRunJudge(activeDoc)}
-                    className="mt-4"
-                  >
-                    <Sparkles className="h-4 w-4" strokeWidth={1.75} />
-                    Chạy kiểm định {docLabel}
-                  </Button>
+                  <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      disabled={isJudgingAny || isRefining || savingManual}
+                      onClick={() => handleRunJudge(activeDoc)}
+                    >
+                      <Sparkles className="h-4 w-4" strokeWidth={1.75} />
+                      Chạy kiểm định {docLabel}
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      disabled={isJudgingAny || isRefining || savingManual}
+                      onClick={handleRunJudgeBoth}
+                    >
+                      <Sparkles className="h-4 w-4" strokeWidth={1.75} />
+                      Chấm song song cả 2
+                    </Button>
+                  </div>
                 </div>
               ) : (
                 <>
