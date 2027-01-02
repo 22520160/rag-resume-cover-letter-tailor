@@ -20,10 +20,17 @@ from app.export.assembler import (
 from app.export.docx_exporter import export_docx_bytes
 from app.export.markdown_exporter import ExportBlockedError, export_markdown_bytes
 from app.export.pdf_exporter import export_pdf_bytes
+from app.ingestion.input_guardrails import (
+    MAX_TEXT_CHARS,
+    InputGuardrailError,
+    check_prompt_injection,
+)
 from app.llm.mock_client import MockLLMClient
 from app.llm.usage_tracker import record_usage, usage_scope
 from app.pipeline.translator import (
     atranslate_documents_preserving_facts,
+    cl_needs_translation,
+    cv_needs_translation,
     location_needs_translation,
     name_needs_translation,
     translate_contact_if_needed,
@@ -131,22 +138,38 @@ def save_manual_assembled_document(
     if payload.target == "cv":
         if payload.cv is None:
             raise HTTPException(status_code=400, detail="Missing 'cv' payload.")
-        updated_cv = payload.cv.model_copy(update={"markdown": build_cv_markdown(payload.cv)})
+        manual_md = build_cv_markdown(payload.cv)
+        if len(manual_md) > MAX_TEXT_CHARS:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Nội dung CV chỉnh sửa vượt quá giới hạn tối đa {MAX_TEXT_CHARS:,} ký tự.",
+            )
+        try:
+            check_prompt_injection(manual_md, field="cv", user_id=current_user.id, session_id=session_id)
+        except InputGuardrailError as exc:
+            raise exc.to_http_exception() from exc
+        updated_cv = payload.cv.model_copy(update={"markdown": manual_md})
         state.edited_documents.cv = updated_cv
         if state.judge_reports.cv is not None:
             state.judge_reports.cv.stale = True
     else:
         if payload.cover_letter is None:
             raise HTTPException(status_code=400, detail="Missing 'cover_letter' payload.")
-        updated_cl = payload.cover_letter.model_copy(
-            update={
-                "markdown": build_cover_letter_markdown(
-                    payload.cover_letter,
-                    raw_jd=state.raw_jd,
-                    output_language=state.output_language,
-                )
-            }
+        manual_cl_md = build_cover_letter_markdown(
+            payload.cover_letter,
+            raw_jd=state.raw_jd,
+            output_language=state.output_language,
         )
+        if len(manual_cl_md) > MAX_TEXT_CHARS:
+            raise HTTPException(
+                status_code=422,
+                detail=f"Nội dung Cover Letter chỉnh sửa vượt quá giới hạn tối đa {MAX_TEXT_CHARS:,} ký tự.",
+            )
+        try:
+            check_prompt_injection(manual_cl_md, field="cv", user_id=current_user.id, session_id=session_id)
+        except InputGuardrailError as exc:
+            raise exc.to_http_exception() from exc
+        updated_cl = payload.cover_letter.model_copy(update={"markdown": manual_cl_md})
         state.edited_documents.cover_letter = updated_cl
         if state.judge_reports.cover_letter is not None:
             state.judge_reports.cover_letter.stale = True
@@ -200,8 +223,25 @@ async def set_output_language_and_translate(
     target_lang: Literal["en", "vi"] = payload.language
     cached_target = state.translations.en if target_lang == "en" else state.translations.vi
 
-    # CACHE HIT -> instant switch, 0 LLM calls, 0 tokens!
+    # Self-healing cache validation (for real LLMs): reject stale/poisoned cache entries whose
+    # body bullets are still in the opposite language or whose Cover Letter is empty while draft blocks exist.
+    cache_is_valid = False
     if cached_target is not None and not payload.force:
+        cl_blocks_present = bool(cached_target.cover_letter.blocks) or not any(
+            b.user_decision != "rejected" for b in state.cover_letter_blocks
+        )
+        if isinstance(container.fast_llm, MockLLMClient):
+            cache_is_valid = cl_blocks_present
+        else:
+            cv_body_ok = not cv_needs_translation(cached_target.cv, target_lang)
+            cl_body_ok = (
+                not cached_target.cover_letter.blocks
+                or not cl_needs_translation(cached_target.cover_letter, target_lang)
+            )
+            cache_is_valid = cv_body_ok and cl_blocks_present and cl_body_ok
+
+    # CACHE HIT -> instant switch, 0 LLM calls, 0 tokens!
+    if cached_target is not None and cache_is_valid:
         cached_cv = cached_target.cv.model_copy(deep=True)
         cached_cl = cached_target.cover_letter.model_copy(deep=True)
         if location_needs_translation(cached_cv.contact.location, target_lang) or name_needs_translation(
@@ -279,15 +319,30 @@ async def set_output_language_and_translate(
     final_assembled = assemble_structured_documents(
         state, compact=payload.compact, preserve_style=payload.preserve_style
     )
-    cache_entry = TranslationCacheEntry(
-        cv=final_assembled.cv.model_copy(deep=True),
-        cover_letter=final_assembled.cover_letter.model_copy(deep=True),
-        updated_at=datetime.now(timezone.utc).isoformat(),
+    # Only cache when translation genuinely matches target_lang (or MockLLM in tests),
+    # preventing untranslated fallback text from poisoning future cache hits.
+    should_cache = isinstance(translator_llm, MockLLMClient) or (
+        not cv_needs_translation(final_assembled.cv, target_lang)
+        and (
+            not final_assembled.cover_letter.blocks
+            or not cl_needs_translation(final_assembled.cover_letter, target_lang)
+        )
     )
-    if target_lang == "en":
-        state.translations.en = cache_entry
+    if should_cache:
+        cache_entry = TranslationCacheEntry(
+            cv=final_assembled.cv.model_copy(deep=True),
+            cover_letter=final_assembled.cover_letter.model_copy(deep=True),
+            updated_at=datetime.now(timezone.utc).isoformat(),
+        )
+        if target_lang == "en":
+            state.translations.en = cache_entry
+        else:
+            state.translations.vi = cache_entry
     else:
-        state.translations.vi = cache_entry
+        if target_lang == "en":
+            state.translations.en = None
+        else:
+            state.translations.vi = None
 
     await asyncio.to_thread(container.store.save_session, state)
     response.headers["Server-Timing"] = timer.to_server_timing()

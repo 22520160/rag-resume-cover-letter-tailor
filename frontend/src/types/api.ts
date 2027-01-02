@@ -197,6 +197,7 @@ export interface AssembledDocumentsResponse {
   total_diffs_count: number;
   accepted_blocks_count: number;
   total_blocks_count: number;
+  cover_letter_is_draft_preview?: boolean;
   cv: AssembledCv;
   cover_letter: AssembledCoverLetter;
   cv_html: string;

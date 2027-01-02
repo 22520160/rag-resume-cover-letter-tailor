@@ -86,6 +86,7 @@ class AssembledDocumentsResponse(BaseModel):
     total_diffs_count: int
     accepted_blocks_count: int
     total_blocks_count: int
+    cover_letter_is_draft_preview: bool = False
     cv: AssembledCv
     cover_letter: AssembledCoverLetter
     cv_html: str

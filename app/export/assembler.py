@@ -56,8 +56,38 @@ DEFAULT_SECTION_ORDER = [
 ]
 
 
+_EN_PROSE_CUES_RE = re.compile(
+    r"\b(?:the|and|with|for|of|to|in|on|by|an|as|at|from|using|into|that|this|"
+    r"worked|built|supported|developed|designed|implemented|managed|created|set|"
+    r"operating|experience|experienced|skills|education|summary|intern|engineer|"
+    r"system|systems|website|database|databases|information|technologies|development|"
+    r"product|application|applications|project|projects|bachelor|university|responsible)\b",
+    re.IGNORECASE,
+)
+
+
+def has_vietnamese_diacritics(text: str, min_chars: int = 2) -> bool:
+    return len(VN_DIACRITIC_RE.findall(text or "")) >= min_chars
+
+
 def is_vietnamese_text(text: str) -> bool:
-    return len(VN_DIACRITIC_RE.findall(text or "")) >= 6
+    """Detect whether `text` is predominantly Vietnamese (safe against English CVs that only
+    contain a Vietnamese candidate name or university/ward name)."""
+    raw = (text or "").strip()
+    if not raw:
+        return False
+    words = re.findall(r"[^\W\d_]+", raw, flags=re.UNICODE)
+    if not words:
+        return False
+    vn_chars = len(VN_DIACRITIC_RE.findall(raw))
+    if len(words) <= 8:
+        return vn_chars >= 2
+    vn_words = sum(1 for w in words if VN_DIACRITIC_RE.search(w))
+    en_cues = len(_EN_PROSE_CUES_RE.findall(raw))
+    vn_ratio = vn_words / len(words)
+    if vn_ratio >= 0.18:
+        return True
+    return vn_words >= 4 and vn_words >= en_cues and vn_ratio >= 0.10
 
 
 def resolve_document_language(
@@ -344,12 +374,30 @@ def assemble_structured_documents(
         for b in state.cover_letter_blocks
         if b.user_decision == "accepted"
     ]
+    draft_preview_blocks: list[AssembledCoverLetterBlock] = []
+    if not accepted_blocks and state.cover_letter_blocks:
+        draft_preview_blocks = [
+            AssembledCoverLetterBlock(
+                block_id=b.block_id,
+                block_type=b.block_type,
+                text=clean_cover_letter_prose(b.text),
+                source_fact_ids=b.source_fact_ids,
+            )
+            for b in state.cover_letter_blocks
+            if b.user_decision != "rejected"
+        ]
+    cl_is_draft_preview = False
 
     cl_lang = resolve_document_language(state.output_language, state.raw_jd or state.raw_cv)
     use_vi_cl = cl_lang == "vi"
 
     if state.edited_documents.cover_letter is not None:
         base_cl = state.edited_documents.cover_letter
+        if not base_cl.blocks and draft_preview_blocks:
+            base_cl = base_cl.model_copy(update={"blocks": draft_preview_blocks})
+            cl_is_draft_preview = True
+        elif not accepted_blocks and base_cl.blocks and state.cover_letter_blocks:
+            cl_is_draft_preview = True
         fields_cl = get_cover_letter_template_fields(
             base_cl, raw_jd=state.raw_jd, output_language=state.output_language
         )
@@ -369,12 +417,15 @@ def assemble_structured_documents(
         else:
             subject = f"Application for {role_str}" if role_str else "Application for Position"
 
+        active_cl_blocks = accepted_blocks if accepted_blocks else draft_preview_blocks
+        cl_is_draft_preview = (not accepted_blocks) and bool(draft_preview_blocks)
+
         assembled_cl = AssembledCoverLetter(
             contact=contact,
             subject=subject,
             target_role=role_str,
             company_name=comp_str,
-            blocks=accepted_blocks,
+            blocks=active_cl_blocks,
             markdown="",
         )
         assembled_cl = assembled_cl.model_copy(
@@ -389,8 +440,9 @@ def assemble_structured_documents(
         session_id=state.session_id,
         accepted_diffs_count=len(accepted_diff_by_fact),
         total_diffs_count=len(state.diffs),
-        accepted_blocks_count=len(assembled_cl.blocks),
+        accepted_blocks_count=len(accepted_blocks),
         total_blocks_count=len(state.cover_letter_blocks),
+        cover_letter_is_draft_preview=cl_is_draft_preview,
         cv=assembled_cv,
         cover_letter=assembled_cl,
         cv_html=render_cv_html(
@@ -414,13 +466,17 @@ def assemble_structured_documents(
 
 
 def detect_active_language(state: SessionState) -> Literal["en", "vi"]:
-    """Determine the currently active language ('en' or 'vi') of the session's documents."""
+    """Determine the active language ('en' or 'vi') of the session's documents."""
     if state.output_language in ("en", "vi"):
         return state.output_language
     if state.edited_documents.cv is not None:
         sample = " ".join(b.text for s in state.edited_documents.cv.sections for b in s.bullets)
         if sample.strip():
             return "vi" if is_vietnamese_text(sample) else "en"
+    if state.cv_facts:
+        sample_facts = " ".join(f.content for f in state.cv_facts)
+        if sample_facts.strip():
+            return "vi" if is_vietnamese_text(sample_facts) else "en"
     sample_raw = state.raw_cv or state.raw_jd
     return "vi" if is_vietnamese_text(sample_raw) else "en"
 
@@ -431,6 +487,7 @@ def sync_translation_cache(
     invalidate_other: bool = False,
 ) -> Literal["en", "vi"]:
     """Store current assembled CV & Cover Letter into `state.translations[active_lang]`.
+    Uses actual body language so an untranslated English CV can never poison `translations.vi`.
     When `invalidate_other=True` (after manual edit, AI refine, or revert), clears the
     opposite language cache so the next switch re-translates from the latest version."""
     active_lang = detect_active_language(state)

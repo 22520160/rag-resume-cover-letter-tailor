@@ -10,6 +10,7 @@ from app.auth.deps import assert_session_access, get_current_user
 from app.ingestion.cv_extractor import aextract_cv_facts
 from app.ingestion.file_parser import DocumentParseError, parse_document_bytes
 from app.ingestion.input_guardrails import (
+    MAX_FILE_BYTES,
     InputGuardrailError,
     validate_cv_jd_pair,
     validate_text_content,
@@ -112,6 +113,20 @@ async def ingest_cv_and_jd_pair(
     return state
 
 
+async def _read_upload_bounded(file: UploadFile, max_bytes: int = MAX_FILE_BYTES) -> bytes:
+    """Read uploaded file in chunks capped at `max_bytes + 1` to prevent OOM on giant uploads."""
+    chunks: list[bytes] = []
+    total = 0
+    cap = max_bytes + 1
+    while total < cap:
+        chunk = await file.read(min(65_536, cap - total))
+        if not chunk:
+            break
+        chunks.append(chunk)
+        total += len(chunk)
+    return b"".join(chunks)
+
+
 @router.post("/cv", response_model=SessionState)
 async def ingest_cv_file(
     response: Response,
@@ -122,7 +137,7 @@ async def ingest_cv_file(
     container: AppContainer = Depends(get_container),
 ):
     timer = StageTimer()
-    data = await file.read()
+    data = await _read_upload_bounded(file)
     try:
         validate_uploaded_file(data, file.filename or "resume.md", file.content_type, field="cv")
         raw_cv, parse_warnings = parse_document_bytes(data, file.filename or "resume.md")
@@ -266,7 +281,7 @@ async def ingest_jd_file(
         current_user,
         session_id,
     )
-    data = await file.read()
+    data = await _read_upload_bounded(file)
     try:
         validate_uploaded_file(data, file.filename or "jd.md", file.content_type, field="jd")
         raw_jd, parse_warnings = parse_document_bytes(data, file.filename or "jd.md")

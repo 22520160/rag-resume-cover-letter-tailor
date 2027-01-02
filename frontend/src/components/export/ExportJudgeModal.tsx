@@ -34,6 +34,7 @@ import {
   runLlmJudgeBoth,
   saveManualDocument,
   setOutputLanguage,
+  updateDecisions,
   updateJudgeIssueStatuses,
 } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -48,6 +49,7 @@ import type {
   PreviousSnapshotsStore,
   SessionState,
   TranslationsCacheStore,
+  UserDecision,
 } from "@/types/api";
 
 type DocTarget = "cv" | "cover_letter";
@@ -186,6 +188,7 @@ export function ExportJudgeModal({
 
   const [loadingJudgeDoc, setLoadingJudgeDoc] = useState<DocTarget | "both" | null>(null);
   const [refiningTarget, setRefiningTarget] = useState<string | null>(null);
+  const [acceptingAll, setAcceptingAll] = useState<DocTarget | null>(null);
   const [downloading, setDownloading] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -565,6 +568,66 @@ export function ExportJudgeModal({
       setError(err instanceof Error ? err.message : String(err));
     } finally {
       if (!isCached) setTranslating(false);
+    }
+  };
+
+  const handleAcceptAll = async (target: DocTarget) => {
+    setAcceptingAll(target);
+    setError(null);
+    try {
+      const diffPatch: Record<string, UserDecision> = {};
+      const clPatch: Record<string, UserDecision> = {};
+      if (target === "cv") {
+        for (const d of session.diffs) {
+          diffPatch[d.diff_id] = "accepted";
+        }
+      } else {
+        for (const b of session.cover_letter_blocks) {
+          clPatch[b.block_id] = "accepted";
+        }
+      }
+      const synced = await updateDecisions(sessionId, diffPatch, clPatch);
+      onSessionUpdated(synced);
+      onUpdateJudgeReports((prev) => ({
+        ...prev,
+        [target]: prev[target] ? { ...prev[target]!, stale: true } : null,
+      }));
+
+      if (outputLang !== "auto") {
+        setTranslating(true);
+        try {
+          const updated = await setOutputLanguage(sessionId, {
+            language: outputLang,
+            target: "both",
+            compact,
+            preserve_style: preserveStyle,
+            force: false,
+          });
+          setAssembled(updated);
+          setDraftCv(structuredClone(updated.cv));
+          setDraftCl(structuredClone(updated.cover_letter));
+          if (updated.translations) {
+            setTranslationsCache(updated.translations);
+          }
+        } finally {
+          setTranslating(false);
+        }
+      } else {
+        await loadPreview(compact, preserveStyle);
+      }
+
+      const count =
+        target === "cv" ? session.diffs.length : session.cover_letter_blocks.length;
+      setSavedToast(
+        target === "cv"
+          ? `Đã chấp nhận tất cả diff CV (${count}/${count})!`
+          : `Đã chấp nhận tất cả đoạn Cover Letter (${count}/${count})!`
+      );
+      setTimeout(() => setSavedToast(null), 2800);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setAcceptingAll(null);
     }
   };
 
@@ -1256,16 +1319,64 @@ export function ExportJudgeModal({
                 loadingPreview && !assembled ? (
                   <div className="mx-auto h-[620px] max-w-[680px] animate-pulse rounded-xl border border-zinc-200/80 bg-white dark:border-zinc-800 dark:bg-zinc-900" />
                 ) : (
-                  <div className="mx-auto max-w-[700px] overflow-hidden rounded-xl border border-zinc-200/80 bg-white shadow-xs dark:border-zinc-700">
-                    <iframe
-                      title={
-                        activeDoc === "cv"
-                          ? "Xem trước CV chuẩn ATS"
-                          : "Xem trước Cover Letter"
-                      }
-                      srcDoc={activeHtml}
-                      className="h-[620px] w-full bg-white"
-                    />
+                  <div className="mx-auto max-w-[700px] space-y-3">
+                    {activeDoc === "cover_letter" &&
+                      assembled &&
+                      assembled.total_blocks_count > 0 &&
+                      assembled.accepted_blocks_count === 0 && (
+                        <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-zinc-200/90 bg-white px-3.5 py-2.5 text-xs dark:border-zinc-800 dark:bg-zinc-900">
+                          <span className="text-zinc-600 dark:text-zinc-300">
+                            Đang xem trước <strong>bản nháp mới nhất</strong> (0/
+                            {assembled.total_blocks_count} đoạn Cover Letter đã chấp nhận).
+                          </span>
+                          <Button
+                            variant="primary"
+                            size="xs"
+                            disabled={acceptingAll !== null || translating || isRefining}
+                            onClick={() => handleAcceptAll("cover_letter")}
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+                            {acceptingAll === "cover_letter"
+                              ? "Đang áp dụng..."
+                              : `Chấp nhận tất cả (${assembled.total_blocks_count}/${assembled.total_blocks_count})`}
+                          </Button>
+                        </div>
+                      )}
+
+                    {activeDoc === "cv" &&
+                      assembled &&
+                      assembled.total_diffs_count > 0 &&
+                      assembled.accepted_diffs_count === 0 && (
+                        <div className="flex flex-wrap items-center justify-between gap-2.5 rounded-lg border border-zinc-200/90 bg-white px-3.5 py-2.5 text-xs dark:border-zinc-800 dark:bg-zinc-900">
+                          <span className="text-zinc-600 dark:text-zinc-300">
+                            Chưa chấp nhận đề xuất chỉnh sửa nào (0/{assembled.total_diffs_count}{" "}
+                            diff CV).
+                          </span>
+                          <Button
+                            variant="primary"
+                            size="xs"
+                            disabled={acceptingAll !== null || translating || isRefining}
+                            onClick={() => handleAcceptAll("cv")}
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5" strokeWidth={1.75} />
+                            {acceptingAll === "cv"
+                              ? "Đang áp dụng..."
+                              : `Chấp nhận tất cả diff CV (${assembled.total_diffs_count}/${assembled.total_diffs_count})`}
+                          </Button>
+                        </div>
+                      )}
+
+                    <div className="overflow-hidden rounded-xl border border-zinc-200/80 bg-white shadow-xs dark:border-zinc-700">
+                      <iframe
+                        title={
+                          activeDoc === "cv"
+                            ? "Xem trước CV chuẩn ATS"
+                            : "Xem trước Cover Letter"
+                        }
+                        srcDoc={activeHtml}
+                        className="h-[620px] w-full bg-white"
+                      />
+                    </div>
                   </div>
                 )
               ) : activeDoc === "cv" && draftCv ? (

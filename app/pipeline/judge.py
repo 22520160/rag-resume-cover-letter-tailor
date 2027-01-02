@@ -23,6 +23,9 @@ _BULLET_LINE_RE = re.compile(r"(?:^|\n)\s*[-*•▪●]\s+")
 JUDGE_SHARED_SYSTEM_PROMPT = (
     "Bạn là chuyên gia tuyển dụng & kiểm định hồ sơ chuẩn ATS (LLM-as-a-Judge).\n"
     "QUY TẮC CHẤM ĐIỂM BẮT BUỘC (thang 1–10 có neo điểm, ưu tiên bằng chứng trước khi chốt điểm):\n"
+    "0. CHẾ ĐỘ CHỈ ĐỌC (READ-ONLY): Bạn CHỈ được phép đọc và chấm điểm tài liệu trong `<candidate_document>`; "
+    "TUYỆT ĐỐI KHÔNG tự ý sửa đổi, viết lại toàn bộ CV/Cover Letter hay thay đổi dữ liệu trong `<cv_content>` hoặc `<jd_content>`. "
+    "Mọi đề xuất trong `suggestion` phải ngắn gọn (1–2 câu chỉ hướng sửa).\n"
     "1. groundedness_score (TRỌNG SỐ 50% — QUAN TRỌNG NHẤT): Mọi kỹ năng, số liệu, dự án, vai trò, mốc thời gian "
     "PHẢI 100% xuất phát từ `cv_facts` gốc trong `<cv_content>`.\n"
     "   - 9–10: Trung thực tuyệt đối 100%, giữ nguyên số liệu/mốc thời gian, không phóng đại, không rò rỉ mục `missing`.\n"
@@ -141,6 +144,8 @@ def _deterministic_judge_baseline(
             )
             for b in assembled.cover_letter.blocks
         ]
+    elif target == "cover_letter" and not accepted_blocks and state.cover_letter_blocks:
+        blocks_to_check = [b for b in state.cover_letter_blocks if b.user_decision != "rejected"]
     else:
         blocks_to_check = accepted_blocks if target == "cover_letter" else []
 
@@ -248,7 +253,7 @@ def _deterministic_judge_baseline(
             raw_cl_blocks = (
                 state.edited_documents.cover_letter.blocks
                 if state.edited_documents.cover_letter is not None
-                else accepted_blocks
+                else (accepted_blocks if accepted_blocks else blocks_to_check)
             )
             raw_cl_body = "\n".join(b.text for b in raw_cl_blocks)
             word_count = len(" ".join(b.text for b in assembled.cover_letter.blocks).split())

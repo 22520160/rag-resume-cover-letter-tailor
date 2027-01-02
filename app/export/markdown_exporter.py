@@ -83,10 +83,15 @@ def assemble_approved_documents(
     cl_lines.append("")
 
     accepted_blocks = [b for b in state.cover_letter_blocks if b.user_decision == "accepted"]
-    if not accepted_blocks:
+    active_blocks = (
+        accepted_blocks
+        if accepted_blocks
+        else [b for b in state.cover_letter_blocks if b.user_decision != "rejected"]
+    )
+    if not active_blocks:
         cl_lines.append("*(No Cover Letter blocks were accepted by the user.)*")
     else:
-        for b in accepted_blocks:
+        for b in active_blocks:
             cl_lines.append(b.text)
             cl_lines.append("")
 
